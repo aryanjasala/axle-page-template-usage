@@ -880,6 +880,50 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Pages list narrowed to the pages that show the header template part",
+      "setup": [
+        {
+          "wp": [
+            "post",
+            "create",
+            "--post_type=page",
+            "--post_status=publish",
+            "--post_title=Home",
+            "--post_author=1",
+            "--porcelain"
+          ],
+          "save": "home"
+        },
+        {
+          "wp": [
+            "post",
+            "create",
+            "--post_type=page",
+            "--post_status=publish",
+            "--post_title=About us",
+            "--post_author=1",
+            "--porcelain"
+          ],
+          "save": "about"
+        }
+      ],
+      "url": "/wp-admin/edit.php?post_type=page&axle_ptu_part=header",
+      "steps": [
+        {
+          "waitFor": ".subsubsub .aptu_part"
+        }
+      ],
+      "cleanup": [
+        [
+          "post",
+          "delete",
+          "{home}",
+          "{about}",
+          "--force"
+        ]
+      ]
     }
   ],
   "skip": {}

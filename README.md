@@ -36,7 +36,8 @@ WordPress lets you pick a template for each page but never shows which one is in
 - **Template column** on Pages, and on any post type with templates, linked to everything else on that template
 - **Filter with counts**: every template the theme offers and how many pages use it, so 0 means unused
 - **Sort** the list by template
-- **Missing templates** flagged in red, with a filter that lists them
+- **Missing templates** flagged in red, with a filter and a **Missing template (N)** view that list them
+- **Which pages show this header**: with a block theme, every template part (header, footer and the rest) with the pages and posts that show it, from the templates, Site Editor copies, nested parts and patterns. Click a count to list those pages. A **Where it shows** panel says the same in the Site Editor, next to the part you are about to change. Parts that templates point at but the theme lacks are marked **Missing**, and Site Health reports them
 - **Catch templates that went missing**: after a theme update, a theme switch and once a day (for Git and SFTP deploys), the plugin compares the theme's templates with the pages. It shows a notice on Appearance > Template Usage, adds a Site Health test, and can send one email (off by default) with the template names and page counts
 - **Missing tab**: each missing template with its pages, since when, and the closest template the theme still has (same file name in another folder, the same template name, or the default). **Preview the move**, then move the pages with an **Undo**. Nothing changes by itself
 - **Preview with...**: open a page's front end with another template before you change it. Only for you, nothing is saved, search engines are told to ignore it, and a bar in the colours of the admin bar offers a **Try** select for the next template, **Use this template** and **Close**
@@ -83,6 +84,12 @@ wp axle-page-template-usage check-theme twentytwentyfour
 wp axle-page-template-usage set-mapping twentytwentyfour missing default
 ```
 
+Before you change a header in the Site Editor, see which pages show it (exit code 1 when pages show a part the theme lacks):
+
+```sh
+wp axle-page-template-usage parts
+```
+
 Check the waiting update of the active theme before you install it (exit code 1 when pages would lose their template):
 
 ```sh
@@ -99,6 +106,7 @@ wp axle-page-template-usage plan-update twentytwentyfive templates/landing.php d
   </tr>
   <tr>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Appearance > Template Usage: every template and how many pages use it"><br><sub>Appearance > Template Usage: every template and how many pages use it</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-8.png" alt="Template parts and the pages and posts that show each one"><br><sub>Template parts and the pages and posts that show each one</sub></td>
   </tr>
 </table>
 
@@ -126,12 +134,14 @@ src/
 ├── TemplateFiles.php        template names from a theme folder or zip, without running code
 ├── Missing.php              scans for lost templates, suggestions, the email
 ├── Preview.php              front end preview with another template
-├── Health.php               Site Health test
+├── TemplateParts.php        which template each item shows, the parts in each template, counts
+├── Health.php               Site Health tests
 ├── Privacy.php              exporter, eraser, policy text
 ├── Abilities.php            read-only abilities for the Abilities API and MCP
 ├── Request.php              read-only query arguments of the screens
 ├── Admin/
-│   ├── ListColumn.php       column, filter, sorting, history row action
+│   ├── ListColumn.php       column, filter, sorting, Missing template view, history row action
+│   ├── PartsCard.php        template parts card, list filter by part, Site Editor panel loader
 │   ├── ReportPage.php       Appearance > Template Usage, tabs, Help tabs
 │   ├── Display.php          allowed markup for wp_kses() where helper HTML is printed
 │   ├── MissingTab.php       Missing tab, move preview, notice, email settings
@@ -140,7 +150,7 @@ src/
 │   ├── UpdatePanel.php      "Which pages lose their template?" for a waiting theme update
 │   └── HistoryTab.php       History tab, undo handlers
 └── Cli/Command.php          wp axle-page-template-usage
-assets/admin.css, admin.js, preview.css
+assets/admin.css, admin.js, preview.css, parts-panel.js
 uninstall.php
 tests/
 ├── Unit/                    PHPUnit

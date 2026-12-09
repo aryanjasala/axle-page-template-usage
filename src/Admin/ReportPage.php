@@ -70,6 +70,13 @@ final class ReportPage implements Service {
 	private ?PreviewTab $preview_tab;
 
 	/**
+	 * The template parts card on the Templates tab.
+	 *
+	 * @var PartsCard|null
+	 */
+	private ?PartsCard $parts_card;
+
+	/**
 	 * Sets up the report.
 	 *
 	 * @param Templates          $templates   Template data.
@@ -77,13 +84,15 @@ final class ReportPage implements Service {
 	 * @param HistoryTab|null    $history_tab The history tab.
 	 * @param MissingTab|null    $missing_tab The missing templates tab.
 	 * @param PreviewTab|null    $preview_tab The preview picker.
+	 * @param PartsCard|null     $parts_card  The template parts card.
 	 */
-	public function __construct( Templates $templates, ?ThemeCheckTab $theme_tab = null, ?HistoryTab $history_tab = null, ?MissingTab $missing_tab = null, ?PreviewTab $preview_tab = null ) {
+	public function __construct( Templates $templates, ?ThemeCheckTab $theme_tab = null, ?HistoryTab $history_tab = null, ?MissingTab $missing_tab = null, ?PreviewTab $preview_tab = null, ?PartsCard $parts_card = null ) {
 		$this->templates   = $templates;
 		$this->theme_tab   = $theme_tab;
 		$this->history_tab = $history_tab;
 		$this->missing_tab = $missing_tab;
 		$this->preview_tab = $preview_tab;
+		$this->parts_card  = $parts_card;
 	}
 
 	/**
@@ -274,6 +283,11 @@ final class ReportPage implements Service {
 					'content' => '<p>' . esc_html__( 'Each row is a template the theme offers, with the number of pages that use it. Use Move to put every page on one template onto another. At most 500 pages move per click, and the notice offers Undo.', 'axle-page-template-usage' ) . '</p>',
 				),
 				array(
+					'id'      => 'parts',
+					'title'   => __( 'Template parts', 'axle-page-template-usage' ),
+					'content' => '<p>' . esc_html__( 'With a block theme, the Templates tab also lists every template part, such as the header and the footer, with the pages and posts that show it. A change to a part in the Site Editor shows on all of them. Click a count to see those pages. In the Site Editor, the "Where it shows" panel says the same next to the part you edit.', 'axle-page-template-usage' ) . '</p><p>' . esc_html__( 'A template that points at a part the theme does not have shows nothing in its place, and visitors get no warning. Those parts are marked Missing.', 'axle-page-template-usage' ) . '</p>',
+				),
+				array(
 					'id'      => 'missing',
 					'title'   => __( 'Missing templates', 'axle-page-template-usage' ),
 					'content' => '<p>' . esc_html__( 'A theme update or a deploy can remove a template that pages still use. WordPress then shows the default layout and says nothing. The Missing tab lists those templates, suggests the closest one the theme still has, and previews the move before it runs. Nothing changes by itself.', 'axle-page-template-usage' ) . '</p><p>' . esc_html__( 'The plugin looks after every theme update and theme switch, and once a day. You can also turn on an email.', 'axle-page-template-usage' ) . '</p>',
@@ -415,6 +429,12 @@ final class ReportPage implements Service {
 			<?php foreach ( $post_types as $post_type ) : ?>
 				<?php $this->render_post_type( $post_type ); ?>
 			<?php endforeach; ?>
+
+			<?php
+			if ( $this->parts_card ) {
+				$this->parts_card->render();
+			}
+			?>
 		<?php
 	}
 

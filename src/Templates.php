@@ -214,6 +214,65 @@ final class Templates implements Service {
 	}
 
 	/**
+	 * Items of a post type the current user could see, counted in buckets: by ID, by stored template, or the rest.
+	 *
+	 * An item in $ids is its own bucket, "#<ID>". Otherwise an item whose
+	 * stored template is one of $values is counted under that value, and every
+	 * other item (no template, the default one, or any other value) under "".
+	 * Visibility is the same as in get_usage_counts(), and so is the cache:
+	 * until a template or a status changes, an hour at most.
+	 *
+	 * @param string   $post_type Post type name.
+	 * @param string[] $values    Stored template values that get a bucket of their own.
+	 * @param int[]    $ids       Items that get a bucket of their own.
+	 * @return array<string, int> Bucket => items.
+	 */
+	public function count_buckets( string $post_type, array $values, array $ids ): array {
+		global $wpdb;
+
+		$values = array_values( array_unique( array_map( 'strval', $values ) ) );
+		$ids    = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		// An ID of 0 matches no item, and an empty value is the "rest" bucket anyway.
+		$id_list    = $ids ? $ids : array( 0 );
+		$value_list = $values ? $values : array( '' );
+		$id_marks   = implode( ', ', array_fill( 0, count( $id_list ), '%d' ) );
+		$val_marks  = implode( ', ', array_fill( 0, count( $value_list ), '%s' ) );
+
+		$all       = $this->sees_all_items( $post_type );
+		$user      = get_current_user_id();
+		$cache_key = 'buckets:' . $post_type . ':' . $this->generation( $post_type ) . ':' . ( $all ? 0 : $user ) . ':' . md5( (string) wp_json_encode( array( $id_list, $value_list ) ) );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		list( $others, $private ) = $all ? array( 1, 1 ) : $this->other_people_flags( $post_type );
+
+		$sql = "SELECT CASE WHEN p.ID IN ( {$id_marks} ) THEN CONCAT( '#', p.ID ) WHEN pm.meta_value IN ( {$val_marks} ) THEN pm.meta_value ELSE '' END AS bucket, COUNT(*) AS total
+			FROM {$wpdb->posts} p
+			LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s
+			WHERE p.post_type = %s AND p.post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )
+			AND ( %d = 1 OR p.post_status = 'publish' OR p.post_author = %d
+				OR ( %d = 1 AND p.post_status <> 'private' )
+				OR ( %d = 1 AND p.post_status = 'private' ) )
+			GROUP BY bucket";
+
+		// A grouped count by template bucket has no WP_Query equivalent. Each list gets one placeholder per entry.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $id_list, $value_list, array( self::META_KEY, $post_type, $all ? 1 : 0, $user, $others, $private ) ) ) );
+
+		$buckets = array();
+		foreach ( $rows as $row ) {
+			$bucket             = (string) $row->bucket;
+			$buckets[ $bucket ] = ( $buckets[ $bucket ] ?? 0 ) + (int) $row->total;
+		}
+
+		wp_cache_set( $cache_key, $buckets, self::CACHE_GROUP, HOUR_IN_SECONDS );
+
+		return $buckets;
+	}
+
+	/**
 	 * A value that changes whenever the counts of a post type are flushed, to retire every user's cached counts at once.
 	 *
 	 * @param string $post_type Post type name.

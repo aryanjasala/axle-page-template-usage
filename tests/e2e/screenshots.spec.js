@@ -1,6 +1,7 @@
 // Regenerates .wordpress-org/screenshot-N.png (readme.txt "== Screenshots ==" and README.md).
 // Run on demand: npm run screenshots
-const { test, expect, wp } = require( './utils' );
+const { test, expect, wp, wpEval } = require( './utils' );
+const { openPartPanel } = require( './site-editor' );
 const { prepareSite, shot } = require( './utils/media' );
 const fixtures = require( './update-fixtures' );
 
@@ -69,6 +70,33 @@ test.describe( 'Screenshots', () => {
 		await page.goto( url );
 		await expect( page.locator( '.axle-front-bar' ) ).toBeVisible();
 		await shot( page, 6 );
+	} );
+
+	// 8 and 9 run before 7, which switches to a test theme.
+	test( '8: template parts and the pages and posts that show them', async ( { page } ) => {
+		for ( const title of [ 'Spring launch notes', 'How we ship', 'Hiring update' ] ) {
+			extra.push( wp( 'post', 'create', '--post_type=post', '--post_status=publish', `--post_title=${ title }`, '--porcelain' ) );
+		}
+		// A template saved in the Site Editor that still shows a header part the theme no longer has.
+		extra.push(
+			wpEval( `
+				$id = wp_insert_post( array( 'post_type' => 'wp_template', 'post_status' => 'publish', 'post_name' => 'wp-custom-template-launch', 'post_title' => 'Launch', 'post_content' => '<!-- wp:template-part {"slug":"header-dark"} /--><!-- wp:post-content /--><!-- wp:template-part {"slug":"footer"} /-->' ) );
+				wp_set_object_terms( $id, get_stylesheet(), 'wp_theme' );
+				echo $id;
+			` )
+		);
+		extra.push( wp( 'post', 'create', '--post_type=page', '--post_status=publish', '--post_title=Launch week', '--meta_input={"_wp_page_template":"wp-custom-template-launch"}', '--porcelain' ) );
+
+		await page.goto( '/wp-admin/themes.php?page=axle-page-template-usage' );
+		await expect( page.locator( '.aptu-parts-table' ) ).toBeVisible();
+		await page.evaluate( () => window.scrollTo( 0, document.querySelector( '#aptu-parts-title' ).getBoundingClientRect().top + window.scrollY - 60 ) );
+		await shot( page, 8 );
+	} );
+
+	test( '9: where a template part shows, in the Site Editor', async ( { page } ) => {
+		expect( await openPartPanel( page, 'twentytwentyfive//header' ) ).toBe( true );
+		await expect( page.locator( '.aptu-parts-panel' ) ).toContainText( 'Shown on' );
+		await shot( page, 9 );
 	} );
 
 	test( '7: which pages lose their template under a theme update, on the Check a theme tab', async ( { page } ) => {
