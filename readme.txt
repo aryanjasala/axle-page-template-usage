@@ -22,15 +22,15 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 * **Missing templates** are shown in red. If you switch themes or delete a template file, pages that used it fall back to the default template without any warning. This plugin lists them so you can fix them.
 
 **Appearance > Template Usage** shows every template on one screen: how many pages use it, which templates are unused, and which pages point at templates that no longer exist. Move every page off a template in one click, for example from a missing template to the default one, or from an old template you want to delete.
-**Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
+**Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice on Appearance > Template Usage shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
 
-**Check a theme update before it runs.** When the active theme or its parent has an update waiting, a panel appears under the update notice. It shows on the Themes screen and on Dashboard > Updates, and asks **Which pages lose their template?** Click **Check the update** and the plugin downloads the update package to a temporary file. It reads template names from it: the comment header of PHP files, `theme.json` and the block template file names. Then it deletes the file. Nothing is installed, and no code from the theme runs. You see the pages that would lose their template, grouped by template with counts. Choose what each one uses instead, and the pages move right after the update is installed, as one batch with an **Undo**.
+**Check a theme update before it runs.** When the active theme or its parent has an update waiting, the Check a theme tab of Appearance > Template Usage asks **Which pages lose their template?**, and the theme's update notice on the Themes screen links to it. Click **Check the update** and the plugin downloads the update package to a temporary file. It reads template names from it without unpacking it: the comment header of PHP files, `theme.json` and the block template file names. Then it deletes the file. Nothing is installed, and no code from the theme runs. You see the pages that would lose their template, grouped by template with counts. Choose what each one uses instead, and the pages move right after the update is installed, as one batch with an **Undo**.
 
-**Catch templates that went missing.** A theme update or a deploy can drop a template that pages still use. WordPress keeps the old value and quietly shows the default layout. The plugin compares the theme's templates with your pages after a theme update, after a theme switch and once a day, so Git and SFTP deploys are caught too. It adds a notice for people who can act, a Site Health test, and an optional email (off by default) with the template names and page counts. The **Missing** tab lists each missing template with its pages and the closest template the theme still has: the same file name in another folder, the same template name, or the default. Preview the move, then move the pages. The move goes through the history, so it has an Undo. Nothing is changed by itself.
+**Catch templates that went missing.** A theme update or a deploy can drop a template that pages still use. WordPress keeps the old value and quietly shows the default layout. The plugin compares the theme's templates with your pages after a theme update, after a theme switch and once a day, so Git and SFTP deploys are caught too. It adds a notice on Appearance > Template Usage for people who can act, a Site Health test, and an optional email (off by default) with the template names and page counts. The **Missing** tab lists each missing template with its pages and the closest template the theme still has: the same file name in another folder, the same template name, or the default. Preview the move, then move the pages. The move goes through the history, so it has an Undo. Nothing is changed by itself.
 
 **Preview with another template.** Use "Preview with..." in a page row to open the page's front end with a different template before you change anything. The preview is only for you, nothing is saved, search engines are told to ignore it, and a bar at the bottom, in the colours of the admin bar, has a **Try** select to look at the next template without going back, plus "Use this template" and "Close". It works for classic and block templates, and only for pages you can edit.
 
-**Template history.** Every change of a page template is recorded: which page, the old and new template, who made the change, when, and where it came from (the editor, Quick Edit, the Move button, a theme switch, WP-CLI or an ability). The **History** tab filters by page, source, user, template and date, and a "Template history" link sits in the row actions on the Pages list. Undo a single change while the page still has the template that change set, or undo a whole batch (one Move click or one theme switch) after a confirm step.
+**Template history.** Every change of a page template is recorded: which page, the old and new template, who made the change, when, and where it came from (the editor, Quick Edit, the Move button, a theme switch or WP-CLI). The **History** tab filters by page, source, user, template and date, and a "Template history" link sits in the row actions on the Pages list. Undo a single change while the page still has the template that change set, or undo a whole batch (one Move click or one theme switch) after a confirm step.
 
 Works with:
 
@@ -59,7 +59,7 @@ Besides that, nothing is sent anywhere. Free and open source under the GPL, no t
 
 = External services =
 
-Only **Check the update** makes a request: it downloads the update package of the active theme (or its parent) from the address WordPress's own update check gave for that theme, which is the same file the update would install. It happens only when someone clicks the button, runs `wp axle-page-template-usage check-update`, or runs the ability, and the plugin sends nothing but that download request. Premium themes may need a valid license for their package.
+Only **Check the update** makes a request: it downloads the update package of the active theme (or its parent) from the address WordPress's own update check gave for that theme, which is the same file the update would install. It happens only when someone clicks the button or runs `wp axle-page-template-usage check-update`, and the plugin sends nothing but that download request. Premium themes may need a valid license for their package.
 
 **Try it before you install.** [try.axlewp.com/axle-page-template-usage](https://try.axlewp.com/axle-page-template-usage) opens a private WordPress in your browser with this plugin and some demo content.
 
@@ -77,7 +77,7 @@ People who can edit pages, which by default means Editors and Administrators. Ea
 
 = How do I find out when a theme update removes a template? =
 
-The plugin looks after every theme update and theme switch, and once a day. When pages use a template the theme no longer has, you see a notice on the Dashboard, Themes and Plugins screens, a Site Health item, and a red badge on the Missing tab. Turn on the email on the Missing tab to get one message with the template names and page counts. Run `wp axle-page-template-usage missing` in a deploy script to fail the deploy.
+The plugin looks after every theme update and theme switch, and once a day. When pages use a template the theme no longer has, you see a notice on Appearance > Template Usage, a Site Health item, a red badge on the Missing tab, and the pages are marked in red on the Pages screen. Turn on the email on the Missing tab to get one message with the template names and page counts. Run `wp axle-page-template-usage missing` in a deploy script to fail the deploy.
 
 = Does the plugin fix missing templates by itself? =
 
@@ -109,7 +109,7 @@ No. It runs one grouped count query when the screen loads and keeps the result u
 
 = Does checking a theme update install it or run its code? =
 
-No. The package is saved to a temporary file and only read: the first lines of its PHP files (as text), `theme.json` (as data) and the names of its block template files. Nothing in it is included or run, and the file and the folder it was read in are deleted before the page loads again. A plan you save runs only after you install the update yourself, or when a site update installs it, and it can be undone.
+No. The package is saved to a temporary file and only read: the first lines of its PHP files (as text), `theme.json` (as data) and the names of its block template files. Nothing in it is unpacked, included or run, and the file is deleted before the page loads again. A plan you save runs only after you install the update yourself, or when a site update installs it, and it can be undone.
 
 = Why does the update check say nothing is lost when pages use a template that a plugin adds? =
 
@@ -127,7 +127,7 @@ Yes, if your theme offers templates for posts. The column only appears on post t
 4. The Missing tab, with the closest template for each missing one.
 5. The History tab, with Undo for one change or a whole batch.
 6. The preview bar on the front end, with a select to try the next template.
-7. Which pages lose their template, under a theme update.
+7. Which pages lose their template under a theme update, on the Check a theme tab.
 
 == Changelog ==
 

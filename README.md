@@ -36,12 +36,12 @@ WordPress lets you pick a template for each page but never shows which one is in
 - **Template column** on Pages, and on any post type with templates, linked to everything else on that template
 - **Filter with counts**: every template the theme offers and how many pages use it, so 0 means unused
 - **Sort** the list by template
-- **Missing templates** flagged in red, with a notice above the list
-- **Catch templates that went missing**: after a theme update, a theme switch and once a day (for Git and SFTP deploys), the plugin compares the theme's templates with the pages. It shows a notice, adds a Site Health test, and can send one email (off by default) with the template names and page counts
+- **Missing templates** flagged in red, with a filter that lists them
+- **Catch templates that went missing**: after a theme update, a theme switch and once a day (for Git and SFTP deploys), the plugin compares the theme's templates with the pages. It shows a notice on Appearance > Template Usage, adds a Site Health test, and can send one email (off by default) with the template names and page counts
 - **Missing tab**: each missing template with its pages, since when, and the closest template the theme still has (same file name in another folder, the same template name, or the default). **Preview the move**, then move the pages with an **Undo**. Nothing changes by itself
 - **Preview with...**: open a page's front end with another template before you change it. Only for you, nothing is saved, search engines are told to ignore it, and a bar in the colours of the admin bar offers a **Try** select for the next template, **Use this template** and **Close**
 - **Appearance > Template Usage**: every template on one screen, with a one-click **Move everything to** for each
-- **Check a theme update before it runs**: under a theme's update notice (Themes screen and Dashboard > Updates), **Which pages lose their template?** reads the update package without installing it or running any of its code, and lists the pages that would lose their template. Pick what they use instead and the move runs right after the update, with an **Undo**
+- **Check a theme update before it runs**: on the Check a theme tab, linked from the theme's update notice on the Themes screen, **Which pages lose their template?** reads the update package without installing it or running any of its code, and lists the pages that would lose their template. Pick what they use instead and the move runs right after the update, with an **Undo**
 - **Counts only for what you can see**: a role that cannot read private pages gets counts and titles without them
 - **Check a theme before switching**: lists every page that would lose its template under an installed theme, lets you choose what to use instead, and applies the plan when the theme is activated, with an **Undo**
 - **Template history**: every template change with who, when and where it came from, filters, a link per page, and undo for one change or a whole batch
@@ -128,14 +128,16 @@ src/
 ├── Preview.php              front end preview with another template
 ├── Health.php               Site Health test
 ├── Privacy.php              exporter, eraser, policy text
-├── Abilities.php            abilities for the Abilities API and MCP
+├── Abilities.php            read-only abilities for the Abilities API and MCP
+├── Request.php              read-only query arguments of the screens
 ├── Admin/
-│   ├── ListColumn.php       column, filter, sorting, missing-template notice, history row action
+│   ├── ListColumn.php       column, filter, sorting, history row action
 │   ├── ReportPage.php       Appearance > Template Usage, tabs, Help tabs
+│   ├── Display.php          allowed markup for wp_kses() where helper HTML is printed
 │   ├── MissingTab.php       Missing tab, move preview, notice, email settings
 │   ├── PreviewTab.php       Preview with... picker
 │   ├── ThemeCheckTab.php    Check a theme tab, switch notice, link on Themes
-│   ├── UpdatePanel.php      "Which pages lose their template?" under a theme update
+│   ├── UpdatePanel.php      "Which pages lose their template?" for a waiting theme update
 │   └── HistoryTab.php       History tab, undo handlers
 └── Cli/Command.php          wp axle-page-template-usage
 assets/admin.css, admin.js, preview.css

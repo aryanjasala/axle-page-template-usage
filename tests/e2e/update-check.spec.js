@@ -3,6 +3,7 @@ const fixtures = require( './update-fixtures' );
 
 const THEME = fixtures.THEME;
 const REPORT = '/wp-admin/themes.php?page=axle-page-template-usage';
+const CHECK = `${ REPORT }&tab=theme`;
 const ROLE = 'aptu_upd_limited';
 const USER = 'aptu-upd-limited';
 // Test-only password for a user on the throwaway Docker site.
@@ -56,8 +57,15 @@ test.describe( 'Check a theme update before it runs', () => {
 		fixtures.teardown( original );
 	} );
 
-	test( 'the Themes screen offers the check, and reading the update runs none of its code and leaves nothing behind', async ( { page } ) => {
+	test( 'the Themes screen links to the check, and reading the update runs none of its code and leaves nothing behind', async ( { page } ) => {
+		// No panel on the Themes screen itself: the theme's update notice links to the plugin's own screen.
 		await page.goto( '/wp-admin/themes.php' );
+		await expect( page.locator( '.aptu-update-check' ) ).toHaveCount( 0 );
+		await page.locator( `.theme[data-slug="${ THEME }"]` ).click();
+		const link = page.locator( '.theme-overlay' ).getByRole( 'link', { name: 'Which pages lose their template?' } );
+		await expect( link ).toHaveAttribute( 'href', /page=axle-page-template-usage&tab=theme/ );
+		await link.click();
+
 		const panel = page.locator( '.aptu-update-check' );
 		await expect( panel ).toContainText( 'Which pages lose their template?' );
 		await expect( panel ).toContainText( 'APTU Update has an update, from 1.0.0 to 2.0.0.' );
@@ -82,7 +90,7 @@ test.describe( 'Check a theme update before it runs', () => {
 
 	test( 'a person who cannot read private pages gets counts without them, and no private title', async ( { browser } ) => {
 		const { context, page } = await logInAs( browser, USER, PASS );
-		await page.goto( '/wp-admin/themes.php' );
+		await page.goto( CHECK );
 		const panel = page.locator( '.aptu-update-check' );
 		await expect( panel ).toContainText( '3 items would lose their template' );
 		await expect( panel.locator( 'tr[data-template="aptu-gone"]' ) ).toContainText( '2' );
@@ -103,27 +111,24 @@ test.describe( 'Check a theme update before it runs', () => {
 		expect( metaOf( ids.gone1 ) ).toBe( 'aptu-gone' );
 	} );
 
-	test( 'the ability reads the update with the same rules, and is not offered to someone without the update capability', async ( { rest, browser } ) => {
+	test( 'checking an update is not an ability, and is not offered to someone without the update capability', async ( { rest, browser } ) => {
 		// The Abilities API needs WordPress 6.9. Older versions only get the capability check below.
 		if ( '1' === wpEval( "echo function_exists( 'wp_register_ability' ) ? '1' : '0';" ) ) {
-			const ran = await rest( 'POST', '/wp-abilities/v1/abilities/axle-page-template-usage/check-theme-update/run', { input: {} } );
-			expect( ran.status ).toBe( 200 );
-			expect( ran.body ).toMatchObject( { theme: THEME, from: '1.0.0', to: '2.0.0', total: 4 } );
-			expect( ran.body.templates.map( ( row ) => [ row.slug, row.count ] ).sort() ).toEqual( [ [ 'aptu-gone', 3 ], [ 'page-templates/aptu-wide.php', 1 ] ] );
-			expect( fixtures.traces().leftovers ).toBe( '' );
+			const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=axle-page-template-usage' );
+			expect( listed.body.map( ( ability ) => ability.name ) ).not.toContain( 'axle-page-template-usage/check-theme-update' );
 		}
 
 		// A role that may edit pages but not update themes is refused.
 		wp( 'cap', 'remove', ROLE, 'update_themes' );
 		const { context, page } = await logInAs( browser, USER, PASS );
-		await page.goto( '/wp-admin/themes.php' );
+		await page.goto( CHECK );
 		await expect( page.locator( '.aptu-update-check' ) ).toHaveCount( 0 );
 		await context.close();
 		wp( 'cap', 'add', ROLE, 'update_themes' );
 	} );
 
 	test( 'a plan is saved, moves the pages right after the update, and the move has an Undo', async ( { page } ) => {
-		await page.goto( '/wp-admin/themes.php' );
+		await page.goto( CHECK );
 		const panel = page.locator( '.aptu-update-check' );
 		await panel.locator( 'tr[data-template="aptu-gone"] select' ).selectOption( 'aptu-landing' );
 		await panel.getByRole( 'button', { name: 'Move them right after the update' } ).click();
@@ -147,8 +152,10 @@ test.describe( 'Check a theme update before it runs', () => {
 		// Install the update, the way "Update now" does.
 		wp( 'theme', 'update', THEME );
 		expect( wp( 'theme', 'get', THEME, '--field=version' ) ).toBe( '2.0.0' );
-		// The next admin request runs the plan.
+		// The next admin request runs the plan. The notice with the Undo is on the plugin's own screen.
 		await page.goto( '/wp-admin/index.php' );
+		await expect( page.locator( '.aptu-switch-notice' ) ).toHaveCount( 0 );
+		await page.goto( REPORT );
 		await expect( page.locator( '.aptu-switch-notice' ) ).toContainText( 'moved 4 items' );
 		expect( metaOf( ids.gone1 ) ).toBe( 'aptu-landing' );
 		expect( metaOf( ids.secret ) ).toBe( 'aptu-landing' );

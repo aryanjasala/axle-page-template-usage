@@ -66,7 +66,7 @@ final class AccessTest extends TestCase {
 
 		$history         = new History();
 		$templates       = new Templates( $history );
-		$this->abilities = new Abilities( $templates, new ThemeCheck( $templates, $history ), $history );
+		$this->abilities = new Abilities( $templates, new ThemeCheck( $templates, $history ) );
 	}
 
 	protected function tearDown(): void {
@@ -107,7 +107,36 @@ final class AccessTest extends TestCase {
 		$this->assertTrue( ReportPage::can_check_themes() );
 	}
 
-	public function test_the_report_and_reassign_abilities_need_edit_posts_on_the_post_type(): void {
+	public function test_only_read_only_abilities_are_registered(): void {
+		$registered = array();
+		Functions\when( 'wp_register_ability' )->alias(
+			static function ( $name, $args ) use ( &$registered ) {
+				$registered[ $name ] = $args;
+			}
+		);
+
+		$this->abilities->register_abilities();
+
+		// Nothing that changes data: moving, undoing and checking a theme update stay in wp-admin and WP-CLI.
+		$names = array_keys( $registered );
+		sort( $names );
+		$this->assertSame(
+			array(
+				'axle-page-template-usage/check-theme',
+				'axle-page-template-usage/get-missing',
+				'axle-page-template-usage/get-preview-url',
+				'axle-page-template-usage/get-report',
+			),
+			$names
+		);
+
+		foreach ( $registered as $name => $args ) {
+			$this->assertTrue( $args['meta']['annotations']['readonly'], $name . ' is read-only.' );
+			$this->assertIsCallable( $args['permission_callback'], $name . ' checks a capability.' );
+		}
+	}
+
+	public function test_the_report_ability_needs_edit_posts_on_the_post_type(): void {
 		$this->caps = array( 'edit_pages' );
 
 		$this->assertTrue( $this->abilities->can_use_post_type( array() ), 'The default post type is page.' );
@@ -135,24 +164,6 @@ final class AccessTest extends TestCase {
 		$this->assertTrue( $this->abilities->can_check_theme( array( 'theme' => 'other' ) ), 'Every post type the user can edit.' );
 		$this->assertTrue( $this->abilities->can_check_theme( array( 'theme' => 'other', 'post_type' => 'page' ) ) );
 		$this->assertFalse( $this->abilities->can_check_theme( array( 'theme' => 'other', 'post_type' => 'Secret_Doc' ) ) );
-	}
-
-	public function test_the_history_ability_only_returns_post_types_the_user_can_edit(): void {
-		$this->caps = array( 'edit_pages' );
-		$this->assertTrue( $this->abilities->can_read_history() );
-
-		$this->abilities->get_history( array() );
-
-		$this->assertStringContainsString( "( 0 = 1 OR post_type IN ( 'page' ) )", $this->db->queries[0] );
-	}
-
-	public function test_the_history_ability_returns_nothing_to_a_user_who_can_edit_no_post_type(): void {
-		$this->caps = array( 'edit_pages' );
-		Filters\expectApplied( 'axle_page_template_usage_can_access_post_type' )->andReturn( false );
-
-		$this->abilities->get_history( array() );
-
-		$this->assertStringContainsString( "( 0 = 1 OR post_type IN ( '' ) )", $this->db->queries[0] );
 	}
 
 	public function test_the_missing_ability_needs_access_to_a_named_post_type(): void {

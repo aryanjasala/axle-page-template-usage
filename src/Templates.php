@@ -444,7 +444,7 @@ final class Templates implements Service {
 	 * @param string $to         Template slug or DEFAULT_TEMPLATE.
 	 * @param int    $limit      Most posts to move, 0 for all.
 	 * @param bool   $check_user Skip posts the current user may not edit.
-	 * @param string $source     Where the move comes from, for the history: bulk_move, cli, ability or theme_switch. Empty for "other".
+	 * @param string $source     Where the move comes from, for the history: bulk_move, cli or theme_switch. Empty for "other".
 	 * @param string $batch      Batch ID to record the move under, so one history entry group can undo it. Empty for a new one.
 	 * @param int    $user       User ID to record, or 0 for the current user.
 	 * @return array{moved: int, skipped: int, remaining: int, batch: string}|\WP_Error `batch` is empty when nothing is recorded.

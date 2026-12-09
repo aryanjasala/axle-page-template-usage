@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage;
 
 use AryanX\Axle\PageTemplateUsage\Admin\ReportPage;
+use AryanX\Axle\PageTemplateUsage\Admin\ThemeCheckTab;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -142,7 +143,7 @@ final class Health implements Service {
 				'label' => __( 'Templates', 'axle-page-template-usage' ),
 				'color' => 'blue',
 			),
-			'description' => '<p>' . esc_html__( 'No theme update that was checked would remove a template that pages use. Updates are checked from Appearance > Themes or Dashboard > Updates, before you install them.', 'axle-page-template-usage' ) . '</p>',
+			'description' => '<p>' . esc_html__( 'No theme update that was checked would remove a template that pages use. Updates are checked from Appearance > Template Usage > Check a theme, before you install them.', 'axle-page-template-usage' ) . '</p>',
 			'actions'     => '',
 			'test'        => self::TEST_UPDATE,
 		);
@@ -173,7 +174,7 @@ final class Health implements Service {
 					implode( ', ', $affected )
 				)
 			) . '</p>';
-			$result['actions'] = sprintf( '<p><a href="%s">%s</a></p>', esc_url( admin_url( 'themes.php' ) ), esc_html__( 'Open Appearance > Themes', 'axle-page-template-usage' ) );
+			$result['actions'] = sprintf( '<p><a href="%s">%s</a></p>', esc_url( ThemeCheckTab::url() ), esc_html__( 'Check the update', 'axle-page-template-usage' ) );
 		}
 
 		/**

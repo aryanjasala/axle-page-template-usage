@@ -5,6 +5,9 @@
  *    will change and whether it can be undone. {to} in the message becomes the chosen
  *    template. Without this script the form just sends.
  * 2. Notices with class aptu-live are read out by screen readers.
+ * 3. Closing a notice that can be dismissed for good (the missing templates notice and
+ *    the theme switch notice) remembers it, as its Dismiss link or button would. The
+ *    request carries the same nonce, and the server checks it and the capability.
  */
 ( function () {
 	var counter = 0;
@@ -87,6 +90,22 @@
 		event.preventDefault();
 		closeConfirm( form, false );
 		openConfirm( form );
+	} );
+
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( '.notice-dismiss' ) : null;
+		var notice = button ? button.closest( '.notice' ) : null;
+		if ( ! notice || ! window.fetch ) {
+			return;
+		}
+
+		var url = notice.getAttribute( 'data-aptu-dismiss' );
+		var form = notice.querySelector( 'form.aptu-dismiss-form' );
+		if ( url ) {
+			window.fetch( url, { credentials: 'same-origin', redirect: 'manual' } );
+		} else if ( form ) {
+			window.fetch( form.action, { method: 'POST', body: new window.FormData( form ), credentials: 'same-origin', redirect: 'manual' } );
+		}
 	} );
 
 	document.addEventListener( 'DOMContentLoaded', function () {

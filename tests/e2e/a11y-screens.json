@@ -66,7 +66,7 @@
       ]
     },
     {
-      "name": "Pages list with the Template column, filter and missing-template notice",
+      "name": "Pages list with the Template column, filter and a page on a missing template",
       "setup": [
         {
           "wp": [
@@ -107,11 +107,10 @@
       "url": "/wp-admin/edit.php?post_type=page",
       "steps": [
         {
-          "waitFor": ".aptu-missing-notice"
+          "waitFor": ".column-axle_page_template_usage .aptu-missing"
         }
       ],
       "include": [
-        ".aptu-missing-notice",
         "#filter-by-template",
         ".column-axle_page_template_usage"
       ],
@@ -450,7 +449,7 @@
           ]
         }
       ],
-      "url": "/wp-admin/themes.php",
+      "url": "/wp-admin/themes.php?page=axle-page-template-usage",
       "steps": [
         {
           "waitFor": ".aptu-switch-notice"
@@ -559,7 +558,7 @@
           "mayFail": true
         }
       ],
-      "url": "/wp-admin/themes.php?page=axle-page-template-usage&tab=missing&mv_type=page&mv_from=templates%2Flanding.php&mv_to=page-no-title",
+      "url": "/wp-admin/themes.php?page=axle-page-template-usage&tab=missing&aptu_mv_type=page&aptu_mv_from=templates%2Flanding.php&aptu_mv_to=page-no-title",
       "steps": [
         {
           "waitFor": ".aptu-move-preview .axle-confirm"
@@ -706,7 +705,7 @@
       ]
     },
     {
-      "name": "Dashboard notice about missing templates",
+      "name": "Notice about missing templates on Appearance > Template Usage",
       "setup": [
         {
           "wp": [
@@ -728,7 +727,7 @@
           "mayFail": true
         }
       ],
-      "url": "/wp-admin/index.php",
+      "url": "/wp-admin/themes.php?page=axle-page-template-usage",
       "steps": [
         {
           "waitFor": ".aptu-missing-alert"
@@ -754,7 +753,7 @@
       ]
     },
     {
-      "name": "Themes screen, a theme update is waiting and not checked yet",
+      "name": "Check a theme tab, a theme update is waiting and not checked yet",
       "setup": [
         {
           "js": "update-fixtures.js",
@@ -766,7 +765,7 @@
           ]
         }
       ],
-      "url": "/wp-admin/themes.php",
+      "url": "/wp-admin/themes.php?page=axle-page-template-usage&tab=theme",
       "include": [
         ".aptu-update-check"
       ],
@@ -781,39 +780,7 @@
       ]
     },
     {
-      "name": "Themes screen, update checked and pages would lose their template",
-      "setup": [
-        {
-          "js": "update-fixtures.js",
-          "call": "seed",
-          "args": [
-            "{theme}",
-            true,
-            false
-          ]
-        }
-      ],
-      "url": "/wp-admin/themes.php",
-      "include": [
-        ".aptu-update-check"
-      ],
-      "steps": [
-        {
-          "waitFor": ".aptu-update-check .aptu-table"
-        }
-      ],
-      "cleanup": [
-        {
-          "js": "update-fixtures.js",
-          "call": "unseed",
-          "args": [
-            "{theme}"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Themes screen, update checked with a saved plan",
+      "name": "Check a theme tab, update checked with a saved plan",
       "setup": [
         {
           "js": "update-fixtures.js",
@@ -825,45 +792,13 @@
           ]
         }
       ],
-      "url": "/wp-admin/themes.php",
+      "url": "/wp-admin/themes.php?page=axle-page-template-usage&tab=theme",
       "include": [
         ".aptu-update-check"
       ],
       "steps": [
         {
           "waitFor": ".aptu-update-plan"
-        }
-      ],
-      "cleanup": [
-        {
-          "js": "update-fixtures.js",
-          "call": "unseed",
-          "args": [
-            "{theme}"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Dashboard > Updates, update checked and pages would lose their template",
-      "setup": [
-        {
-          "js": "update-fixtures.js",
-          "call": "seed",
-          "args": [
-            "{theme}",
-            true,
-            false
-          ]
-        }
-      ],
-      "url": "/wp-admin/update-core.php",
-      "include": [
-        ".aptu-update-check"
-      ],
-      "steps": [
-        {
-          "waitFor": ".aptu-update-check .aptu-table"
         }
       ],
       "cleanup": [

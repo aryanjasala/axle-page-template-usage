@@ -123,8 +123,8 @@ final class UpdateCheck implements Service {
 	/**
 	 * Downloads the package of a waiting update and works out which templates it takes away.
 	 *
-	 * Nothing is installed and nothing of the theme runs. The download and the
-	 * folder it is read in are deleted before this returns.
+	 * Nothing is installed and nothing of the theme runs. The package is read in
+	 * memory, and the download is deleted before this returns.
 	 *
 	 * @param string $stylesheet Theme folder name: the active theme or its parent.
 	 * @return array<string, mixed>|\WP_Error The result: stylesheet, name, from, to, time, lost, targets. Template names only.

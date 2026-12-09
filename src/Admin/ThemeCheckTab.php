@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
@@ -118,8 +119,7 @@ final class ThemeCheckTab implements Service {
 	 */
 	public function render(): void {
 		// A choice in a read-only form, like a list table filter.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$chosen = isset( $_GET['theme'] ) ? sanitize_text_field( wp_unslash( $_GET['theme'] ) ) : '';
+		$chosen = Request::text( 'theme' );
 		$themes = $this->check->get_inactive_themes();
 		?>
 		<p class="axle-intro aptu-report__intro">
@@ -255,11 +255,14 @@ final class ThemeCheckTab implements Service {
 				<div class="notice notice-info inline">
 					<p>
 						<?php
-						printf(
-							/* translators: 1: theme name, 2: when the plan was saved, such as "5 minutes ago". */
-							esc_html__( 'A plan is saved for %1$s, %2$s. It runs the next time you activate that theme.', 'axle-page-template-usage' ),
-							esc_html( $name ),
-							AxleUi::relative_time( (int) $saved['time'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+						echo wp_kses(
+							sprintf(
+								/* translators: 1: theme name, 2: when the plan was saved, such as "5 minutes ago". */
+								esc_html__( 'A plan is saved for %1$s, %2$s. It runs the next time you activate that theme.', 'axle-page-template-usage' ),
+								esc_html( $name ),
+								AxleUi::relative_time( (int) $saved['time'] )
+							),
+							Display::allowed_html()
 						);
 						?>
 					</p>
@@ -347,7 +350,7 @@ final class ThemeCheckTab implements Service {
 		$this->authorize();
 
 		$stylesheet = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
-		$raw        = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? map_deep( wp_unslash( $_POST['map'] ), 'sanitize_text_field' ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep.
+		$raw        = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? map_deep( wp_unslash( $_POST['map'] ), 'sanitize_text_field' ) : array();
 		// A plan only covers the post types this user can edit.
 		$raw    = array_intersect_key( (array) $raw, array_flip( ReportPage::accessible_types() ) );
 		$result = $this->check->save_mapping( $stylesheet, $raw );
@@ -408,11 +411,17 @@ final class ThemeCheckTab implements Service {
 
 	/**
 	 * After a theme switch: what moved, with Undo.
+	 *
+	 * Only on Appearance > Template Usage. The close button and the Dismiss
+	 * button both hide it for good.
 	 */
 	public function render_switch_notice(): void {
-		$screen = get_current_screen();
-		$state  = $this->check->get_result();
-		if ( ! $state || ! $screen || ! ReportPage::can_check_themes() || ! in_array( $screen->base, array( 'dashboard', 'themes', 'edit', 'appearance_page_' . ReportPage::SLUG, 'theme-install' ), true ) ) {
+		if ( ! ReportPage::is_own_screen() || ! ReportPage::can_check_themes() ) {
+			return;
+		}
+
+		$state = $this->check->get_result();
+		if ( ! $state ) {
 			return;
 		}
 
@@ -429,7 +438,7 @@ final class ThemeCheckTab implements Service {
 		$moved = (int) $state['moved'];
 		$left  = (int) $state['remaining'];
 		?>
-		<div class="notice notice-success aptu-switch-notice">
+		<div class="notice notice-success is-dismissible aptu-switch-notice">
 			<p>
 				<?php
 				echo esc_html(
@@ -468,7 +477,7 @@ final class ThemeCheckTab implements Service {
 					</form>
 				<?php endif; ?>
 				<a class="button aptu-notice-link" href="<?php echo esc_url( HistoryTab::url( array( 'batch' => $state['batch'] ) ) ); ?>"><?php esc_html_e( 'See what changed', 'axle-page-template-usage' ); ?></a>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aptu-inline-form">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aptu-inline-form aptu-dismiss-form">
 					<?php wp_nonce_field( self::ACTION_DISMISS ); ?>
 					<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_DISMISS ); ?>">
 					<button type="submit" class="button"><?php esc_html_e( 'Dismiss', 'axle-page-template-usage' ); ?></button>

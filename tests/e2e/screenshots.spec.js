@@ -36,7 +36,7 @@ test.describe( 'Screenshots', () => {
 
 	test( '1: the Template column and filter on the Pages screen', async ( { page } ) => {
 		await page.goto( '/wp-admin/edit.php?post_type=page&orderby=title&order=asc' );
-		await expect( page.locator( '.aptu-missing-notice' ) ).toBeVisible();
+		await expect( page.locator( '.column-axle_page_template_usage .aptu-missing' ).first() ).toBeVisible();
 		await shot( page, 1 );
 	} );
 
@@ -71,13 +71,13 @@ test.describe( 'Screenshots', () => {
 		await shot( page, 6 );
 	} );
 
-	test( '7: which pages lose their template under a theme update', async ( { page } ) => {
+	test( '7: which pages lose their template under a theme update, on the Check a theme tab', async ( { page } ) => {
 		original = wp( 'theme', 'list', '--status=active', '--field=name' );
 		fixtures.setup();
 		for ( const [ title, template ] of [ [ 'Pricing comparison', 'aptu-gone' ], [ 'Press kit', 'aptu-gone' ], [ 'Team', 'page-templates/aptu-wide.php' ] ] ) {
 			extra.push( wp( 'post', 'create', '--post_type=page', '--post_status=publish', `--post_title=${ title }`, `--meta_input={"_wp_page_template":"${ template }"}`, '--porcelain' ) );
 		}
-		await page.goto( '/wp-admin/themes.php' );
+		await page.goto( '/wp-admin/themes.php?page=axle-page-template-usage&tab=theme' );
 		await page.locator( '.aptu-update-check' ).getByRole( 'button', { name: 'Check the update' } ).click();
 		await expect( page.locator( '.aptu-update-check .aptu-table' ).first() ).toBeVisible();
 		await page.locator( '.aptu-update-check' ).scrollIntoViewIfNeeded();

@@ -1,6 +1,6 @@
 <?php
 /**
- * Abilities: template audits for AI agents and other Abilities API clients.
+ * Abilities: read-only template audits for AI agents and other Abilities API clients.
  *
  * @package AryanX\Axle\PageTemplateUsage
  */
@@ -14,15 +14,17 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers Axle Page Template Usage's abilities on WordPress 6.9 and later.
  *
- * Useful after a theme switch: "which pages are on a template the theme no
- * longer has? Move them to the default."
+ * Every ability only reads: "which pages are on a template the theme no
+ * longer has?" Nothing here changes a page, a plan or a setting. Moving pages,
+ * undoing changes and checking a theme update happen in wp-admin, behind a
+ * nonce and a capability check, or with WP-CLI.
  */
 final class Abilities implements Service {
 
 	public const CATEGORY = 'axle-page-template-usage';
 
 	/**
-	 * Template lookups and moves.
+	 * Template lookups.
 	 *
 	 * @var Templates
 	 */
@@ -34,13 +36,6 @@ final class Abilities implements Service {
 	 * @var ThemeCheck
 	 */
 	private ThemeCheck $theme_check;
-
-	/**
-	 * Template history.
-	 *
-	 * @var History
-	 */
-	private History $history;
 
 	/**
 	 * Finder of missing templates.
@@ -57,29 +52,18 @@ final class Abilities implements Service {
 	private Preview $preview;
 
 	/**
-	 * Theme update check.
-	 *
-	 * @var UpdateCheck
-	 */
-	private UpdateCheck $updates;
-
-	/**
 	 * Sets up the abilities.
 	 *
-	 * @param Templates        $templates   Template lookups and moves.
-	 * @param ThemeCheck       $theme_check Theme check.
-	 * @param History          $history     Template history.
-	 * @param Missing|null     $missing     Finder of missing templates.
-	 * @param Preview|null     $preview     Front end preview.
-	 * @param UpdateCheck|null $updates     Theme update check.
+	 * @param Templates    $templates   Template lookups.
+	 * @param ThemeCheck   $theme_check Theme check.
+	 * @param Missing|null $missing     Finder of missing templates.
+	 * @param Preview|null $preview     Front end preview.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, ?Missing $missing = null, ?Preview $preview = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
-		$this->history     = $history;
 		$this->missing     = $missing ?? new Missing( $templates );
 		$this->preview     = $preview ?? new Preview( $templates );
-		$this->updates     = $updates ?? new UpdateCheck( $templates, $theme_check );
 	}
 
 	/**
@@ -178,7 +162,7 @@ final class Abilities implements Service {
 			self::CATEGORY . '/get-missing',
 			array(
 				'label'               => __( 'Get missing templates', 'axle-page-template-usage' ),
-				'description'         => __( 'Templates that items still point at but the active theme no longer has, with how many items, since when, and the closest template the theme still has. Only covers post types the user can edit. Changes nothing: use reassign to move the items.', 'axle-page-template-usage' ),
+				'description'         => __( 'Templates that items still point at but the active theme no longer has, with how many items, since when, and the closest template the theme still has. Only covers post types the user can edit. Read-only: items are moved in wp-admin or with WP-CLI.', 'axle-page-template-usage' ),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',
@@ -280,115 +264,6 @@ final class Abilities implements Service {
 		);
 
 		wp_register_ability(
-			self::CATEGORY . '/check-theme-update',
-			array(
-				'label'               => __( 'Check a theme update before it runs', 'axle-page-template-usage' ),
-				'description'         => __( 'Downloads the waiting update of the active theme (or its parent) to a temporary file, reads its template names without running any theme code, and lists the templates in use that the update takes away, with item counts for the post types the user can edit. Nothing is installed or moved. The result is kept for a day.', 'axle-page-template-usage' ),
-				'category'            => self::CATEGORY,
-				'input_schema'        => array(
-					'type'                 => 'object',
-					'properties'           => array(
-						'theme' => array(
-							'type'        => 'string',
-							'description' => __( 'Theme folder name: the active theme or its parent. Default: the active theme.', 'axle-page-template-usage' ),
-						),
-					),
-					'additionalProperties' => false,
-					'default'              => array(),
-				),
-				'output_schema'       => array(
-					'type'       => 'object',
-					'properties' => array(
-						'theme'     => array( 'type' => 'string' ),
-						'name'      => array( 'type' => 'string' ),
-						'from'      => array( 'type' => 'string' ),
-						'to'        => array( 'type' => 'string' ),
-						'total'     => array(
-							'type'        => 'integer',
-							'description' => 'Items that would lose their template.',
-						),
-						'templates' => array(
-							'type'  => 'array',
-							'items' => array(
-								'type'       => 'object',
-								'properties' => array(
-									'post_type' => array( 'type' => 'string' ),
-									'slug'      => array( 'type' => 'string' ),
-									'name'      => array( 'type' => 'string' ),
-									'count'     => array( 'type' => 'integer' ),
-								),
-							),
-						),
-					),
-				),
-				'execute_callback'    => array( $this, 'check_theme_update' ),
-				'permission_callback' => array( $this, 'can_check_theme_update' ),
-				'meta'                => array(
-					// It keeps its answer in an option, so it is not read-only, but it changes nothing on the site's pages or themes.
-					'annotations'  => array(
-						'readonly'    => false,
-						'destructive' => false,
-						'idempotent'  => true,
-					),
-					'show_in_rest' => true,
-					'public'       => true,
-					'mcp'          => array( 'public' => true ),
-				),
-			)
-		);
-
-		wp_register_ability(
-			self::CATEGORY . '/reassign',
-			array(
-				'label'               => __( 'Move items to another template', 'axle-page-template-usage' ),
-				'description'         => __( 'Moves items from one template to another, at most 500 per run, skipping items the user may not edit. Run it again while remaining is above 0.', 'axle-page-template-usage' ),
-				'category'            => self::CATEGORY,
-				'input_schema'        => array(
-					'type'                 => 'object',
-					'properties'           => array(
-						'post_type' => $post_type,
-						'from'      => array(
-							'type'        => 'string',
-							'description' => __( 'Template file or slug to move away from, default, or missing for every template the theme no longer has.', 'axle-page-template-usage' ),
-						),
-						'to'        => array(
-							'type'        => 'string',
-							'description' => __( 'Template the theme offers, or default.', 'axle-page-template-usage' ),
-						),
-					),
-					'required'             => array( 'from', 'to' ),
-					'additionalProperties' => false,
-				),
-				'output_schema'       => array(
-					'type'       => 'object',
-					'properties' => array(
-						'moved'     => array( 'type' => 'integer' ),
-						'skipped'   => array( 'type' => 'integer' ),
-						'remaining' => array( 'type' => 'integer' ),
-						'batch'     => array(
-							'type'        => 'string',
-							'description' => 'Batch ID of this move in the template history, empty when nothing moved.',
-						),
-					),
-				),
-				'execute_callback'    => array( $this, 'reassign' ),
-				'permission_callback' => array( $this, 'can_use_post_type' ),
-				'meta'                => array(
-					'annotations'  => array(
-						'readonly'    => false,
-						'destructive' => false,
-						'idempotent'  => false,
-					),
-					'show_in_rest' => true,
-					// Clients such as the MCP adapter only list abilities marked public:
-					// `public` from WordPress 7.1, `mcp.public` for the adapter on 6.9 and 7.0.
-					'public'       => true,
-					'mcp'          => array( 'public' => true ),
-				),
-			)
-		);
-
-		wp_register_ability(
 			self::CATEGORY . '/check-theme',
 			array(
 				'label'               => __( 'Check a theme before switching', 'axle-page-template-usage' ),
@@ -450,67 +325,6 @@ final class Abilities implements Service {
 				),
 			)
 		);
-
-		wp_register_ability(
-			self::CATEGORY . '/get-history',
-			array(
-				'label'               => __( 'Get template history', 'axle-page-template-usage' ),
-				'description'         => __( 'Recorded template changes of the post types the user can edit, newest first: post, old and new template, user, source, time and batch, and whether each can still be undone. Read-only.', 'axle-page-template-usage' ),
-				'category'            => self::CATEGORY,
-				'input_schema'        => array(
-					'type'                 => 'object',
-					'properties'           => array(
-						'post_id' => array( 'type' => 'integer' ),
-						'source'  => array(
-							'type' => 'string',
-							'enum' => History::SOURCES,
-						),
-						'batch'   => array( 'type' => 'string' ),
-						'limit'   => array(
-							'type'    => 'integer',
-							'default' => 50,
-							'maximum' => 200,
-						),
-					),
-					'additionalProperties' => false,
-					'default'              => array(),
-				),
-				'output_schema'       => array(
-					'type'       => 'object',
-					'properties' => array(
-						'total'   => array( 'type' => 'integer' ),
-						'entries' => array(
-							'type'  => 'array',
-							'items' => array(
-								'type'       => 'object',
-								'properties' => array(
-									'id'       => array( 'type' => 'integer' ),
-									'post_id'  => array( 'type' => 'integer' ),
-									'from'     => array( 'type' => 'string' ),
-									'to'       => array( 'type' => 'string' ),
-									'user_id'  => array( 'type' => 'integer' ),
-									'source'   => array( 'type' => 'string' ),
-									'batch'    => array( 'type' => 'string' ),
-									'when'     => array( 'type' => 'string' ),
-									'undoable' => array( 'type' => 'boolean' ),
-								),
-							),
-						),
-					),
-				),
-				'execute_callback'    => array( $this, 'get_history' ),
-				'permission_callback' => array( $this, 'can_read_history' ),
-				'meta'                => array(
-					'annotations'  => array(
-						'readonly'   => true,
-						'idempotent' => true,
-					),
-					'show_in_rest' => true,
-					'public'       => true,
-					'mcp'          => array( 'public' => true ),
-				),
-			)
-		);
 	}
 
 	/**
@@ -549,93 +363,6 @@ final class Abilities implements Service {
 			'name'      => $result['theme']['name'],
 			'total'     => $result['total'],
 			'templates' => $rows,
-		);
-	}
-
-	/**
-	 * Ability: which templates a waiting theme update takes away.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function check_theme_update( $input = null ) {
-		$input      = (array) $input;
-		$pending    = $this->updates->pending_updates();
-		$stylesheet = isset( $input['theme'] ) && '' !== (string) $input['theme'] ? sanitize_text_field( (string) $input['theme'] ) : get_stylesheet();
-		$checked    = $this->updates->check( $stylesheet );
-
-		if ( is_wp_error( $checked ) ) {
-			return $checked;
-		}
-
-		$report = $this->updates->report( $stylesheet );
-		$rows   = array();
-		foreach ( (array) ( $report['groups'] ?? array() ) as $type => $group ) {
-			foreach ( $group as $row ) {
-				$rows[] = array(
-					'post_type' => (string) $type,
-					'slug'      => $row['slug'],
-					'name'      => $row['name'],
-					'count'     => $row['count'],
-				);
-			}
-		}
-
-		return array(
-			'theme'     => $stylesheet,
-			'name'      => (string) ( $pending[ $stylesheet ]['name'] ?? $stylesheet ),
-			'from'      => (string) $checked['from'],
-			'to'        => (string) $checked['to'],
-			'total'     => (int) ( $report['total'] ?? 0 ),
-			'templates' => $rows,
-		);
-	}
-
-	/**
-	 * Permission for check-theme-update: the same rule as the buttons on the Themes screen.
-	 *
-	 * @return bool
-	 */
-	public function can_check_theme_update(): bool {
-		return UpdateCheck::can_check();
-	}
-
-	/**
-	 * Ability: recorded template changes.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array
-	 */
-	public function get_history( $input = null ): array {
-		$input  = (array) $input;
-		$result = $this->history->query(
-			array(
-				'post_id'    => absint( $input['post_id'] ?? 0 ),
-				'source'     => sanitize_key( (string) ( $input['source'] ?? '' ) ),
-				'batch'      => preg_replace( '/[^a-f0-9-]/', '', strtolower( (string) ( $input['batch'] ?? '' ) ) ),
-				'per_page'   => min( 200, max( 1, absint( $input['limit'] ?? 50 ) ) ),
-				'post_types' => ReportPage::accessible_types(),
-			)
-		);
-
-		$entries = array();
-		foreach ( $result['items'] as $entry ) {
-			$entries[] = array(
-				'id'       => (int) $entry->id,
-				'post_id'  => (int) $entry->post_id,
-				'from'     => '' === $entry->old_template ? Templates::DEFAULT_TEMPLATE : (string) $entry->old_template,
-				'to'       => '' === $entry->new_template ? Templates::DEFAULT_TEMPLATE : (string) $entry->new_template,
-				'user_id'  => (int) $entry->user_id,
-				'source'   => (string) $entry->source,
-				'batch'    => (string) $entry->batch,
-				'when'     => (string) $entry->created,
-				'undoable' => null === $this->history->blocker( $entry ),
-			);
-		}
-
-		return array(
-			'total'   => $result['total'],
-			'entries' => $entries,
 		);
 	}
 
@@ -742,26 +469,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Ability: moves items to another template.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function reassign( $input = null ) {
-		$post_type = $this->post_type( $input );
-		if ( is_wp_error( $post_type ) ) {
-			return $post_type;
-		}
-
-		$input = (array) $input;
-		$from  = (string) ( $input['from'] ?? '' );
-		$from  = 'missing' === $from ? Templates::MISSING : $from;
-
-		return $this->templates->reassign( $post_type, $from, (string) ( $input['to'] ?? '' ), ReportPage::move_limit( $post_type ), true, 'ability' );
-	}
-
-	/**
-	 * Permission for get-report and reassign: the report capability, and edit_posts on the post type.
+	 * Permission for get-report: the report capability, and edit_posts on the post type.
 	 *
 	 * The post type is read exactly as the ability reads it, so a different
 	 * spelling of a post type cannot get past this check.
@@ -788,15 +496,6 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Permission for get-history: the report capability. The answer only covers the post types the user can edit.
-	 *
-	 * @return bool
-	 */
-	public function can_read_history(): bool {
-		return current_user_can( ReportPage::capability() );
-	}
-
-	/**
 	 * The post type from the input, if it uses templates.
 	 *
 	 * @param array|null $input Ability input.
@@ -814,7 +513,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * The post type named in the input of get-report and reassign. Default page.
+	 * The post type named in the input of get-report. Default page.
 	 *
 	 * @param array|null $input Ability input.
 	 * @return string

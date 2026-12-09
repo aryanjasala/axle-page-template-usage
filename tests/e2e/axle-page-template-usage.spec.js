@@ -36,8 +36,8 @@ test.describe( 'Axle Page Template Usage', () => {
 		await expect( row( ids.gone ) ).toContainText( 'Missing template' );
 		await expect( row( ids.gone ).locator( '.aptu-missing' ) ).toHaveCSS( 'color', 'rgb(138, 36, 36)' );
 		await expect( row( ids.gone ) ).toContainText( GONE );
-		await expect( page.locator( '.aptu-missing-notice' ) ).toContainText( '1 page uses a template the theme no longer has' );
-		await expect( page.locator( '.aptu-missing-notice' ).getByRole( 'link', { name: 'Review and move them' } ) ).toHaveAttribute( 'href', /page=axle-page-template-usage&tab=missing/ );
+		// The red mark is the warning here: notices only show on the plugin's own screen.
+		await expect( page.locator( '.aptu-missing-notice, .aptu-missing-alert' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'filters the list by template, with counts in the dropdown', async ( { page } ) => {
@@ -148,20 +148,18 @@ test.describe( 'Axle Page Template Usage', () => {
 		wpEval( `foreach ( ${ JSON.stringify( ids ) } as $id ) { wp_delete_post( $id, true ); }` );
 	} );
 
-	test( 'abilities: an agent can read the report and move items off a missing template', async ( { rest } ) => {
+	test( 'abilities: an agent can read the report, and no ability changes anything', async ( { rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		wp( 'post', 'meta', 'update', String( ids.gone ), '_wp_page_template', GONE );
 		const path = ( name ) => `/wp-abilities/v1/abilities/axle-page-template-usage/${ name }/run`;
 
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=axle-page-template-usage' );
+		// Read-only abilities only: moving, undoing and checking an update stay in wp-admin and WP-CLI.
 		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [
 			'axle-page-template-usage/check-theme',
-			'axle-page-template-usage/check-theme-update',
-			'axle-page-template-usage/get-history',
 			'axle-page-template-usage/get-missing',
 			'axle-page-template-usage/get-preview-url',
 			'axle-page-template-usage/get-report',
-			'axle-page-template-usage/reassign',
 		] );
 		// MCP clients only list abilities marked public.
 		expect( JSON.parse( wpEval( `echo wp_json_encode( array_values( array_filter( array_map( function ( $ability ) { $meta = $ability->get_meta(); return ( ! empty( $meta['public'] ) && ! empty( $meta['mcp']['public'] ) ) ? '' : $ability->get_name(); }, wp_get_abilities() ), function ( $name ) { return 0 === strpos( $name, 'axle-page-template-usage/' ); } ) ) );` ) ) ).toEqual( [] );
@@ -181,12 +179,8 @@ test.describe( 'Axle Page Template Usage', () => {
 		expect( link.body.url ).toContain( 'axle_ptu_preview=' + NO_TITLE );
 		expect( ( await rest( 'GET', `${ path( 'get-preview-url' ) }?input[post_id]=${ ids.gone }&input[template]=not-a-template` ) ).status ).toBe( 400 );
 
-		const moved = await rest( 'POST', path( 'reassign' ), { input: { from: 'missing', to: NO_TITLE } } );
-		expect( moved.status ).toBe( 200 );
-		expect( moved.body ).toMatchObject( { moved: 1, skipped: 0, remaining: 0 } );
-		expect( moved.body.batch ).toMatch( /^[a-f0-9]{32}$/ );
-		expect( wp( 'post', 'meta', 'get', String( ids.gone ), '_wp_page_template' ) ).toBe( NO_TITLE );
-		expect( ( await rest( 'GET', path( 'get-report' ) ) ).body.missing ).toBe( 0 );
+		// Reading changed nothing.
+		expect( wp( 'post', 'meta', 'get', String( ids.gone ), '_wp_page_template' ) ).toBe( GONE );
 
 		// A post type that does not exist is refused, like one the user cannot edit. One without templates says so.
 		expect( ( await rest( 'GET', `${ path( 'get-report' ) }?input[post_type]=nope` ) ).status ).toBe( 403 );

@@ -173,7 +173,7 @@ final class Plugin {
 			$theme_tab,
 			$history_tab,
 			$missing_tab,
-			new Abilities( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates ),
+			new Abilities( $this->templates, $this->theme, $this->missing, $this->preview ),
 		);
 	}
 
