@@ -66,6 +66,7 @@ final class History implements Service {
 		add_action( 'deleted_post_meta', array( $this, 'on_deleted' ), 10, 4 );
 		add_action( 'shutdown', array( $this, 'flush' ) );
 		add_action( 'deleted_user', array( $this, 'anonymize_user' ) );
+		add_action( 'wpmu_delete_user', array( $this, 'forget_network_user' ) );
 		add_action( self::CRON, array( $this, 'purge' ) );
 	}
 
@@ -478,6 +479,46 @@ final class History implements Service {
 	 */
 	public function anonymize_user( $user_id ): void {
 		$this->erase_user( (int) $user_id );
+	}
+
+	/**
+	 * A user deleted from the whole network: every site keeps its history, without the person.
+	 *
+	 * `deleted_user` only fires for the site the deletion runs on. Sites without
+	 * the history table (the plugin never ran there) are skipped.
+	 *
+	 * @param int $user_id Deleted user.
+	 */
+	public function forget_network_user( $user_id ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id < 1 || ! is_multisite() ) {
+			return;
+		}
+
+		/**
+		 * Filters the sites whose template history forgets a user deleted from the network.
+		 *
+		 * @param int[] $site_ids Default: every site, on every network.
+		 * @param int   $user_id  Deleted user.
+		 */
+		$sites = (array) apply_filters(
+			'axle_page_template_usage_network_user_sites',
+			get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 0,
+				)
+			),
+			$user_id
+		);
+
+		foreach ( array_map( 'intval', $sites ) as $site_id ) {
+			switch_to_blog( $site_id );
+			if ( get_option( self::OPTION_DB ) ) {
+				$this->erase_user( $user_id );
+			}
+			restore_current_blog();
+		}
 	}
 
 	/**

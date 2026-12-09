@@ -264,6 +264,30 @@ test.describe( 'Preview with another template', () => {
 		expect( metaOf( ids.page ) ).toBe( 'default' );
 	} );
 
+	test( 'the posts page has no "Preview with…", since WordPress ignores its template', async ( { page } ) => {
+		const blog = createPage( 'PV Blog' );
+		const front = wp( 'option', 'get', 'show_on_front' );
+		wp( 'option', 'update', 'show_on_front', 'page' );
+		wp( 'option', 'update', 'page_for_posts', String( blog ) );
+		try {
+			await page.goto( '/wp-admin/edit.php?post_type=page' );
+			const row = page.locator( `#post-${ blog }` );
+			await row.hover();
+			await expect( row.getByRole( 'link', { name: /Template history/ } ) ).toHaveCount( 1 );
+			await expect( row.getByRole( 'link', { name: /with another template/ } ) ).toHaveCount( 0 );
+			const other = page.locator( `#post-${ ids.page }` );
+			await other.hover();
+			await expect( other.getByRole( 'link', { name: /with another template/ } ) ).toHaveCount( 1 );
+
+			await page.goto( `${ REPORT }&tab=preview&post=${ blog }` );
+			await expect( page.locator( '.aptu-preview-table' ) ).toHaveCount( 0 );
+		} finally {
+			wp( 'option', 'update', 'show_on_front', front );
+			wp( 'option', 'update', 'page_for_posts', '0' );
+			wp( 'post', 'delete', String( blog ), '--force' );
+		}
+	} );
+
 	test( 'the Close button goes back to the editor', async ( { page } ) => {
 		const url = wp( '--user=1', 'axle-page-template-usage', 'preview-url', String( ids.page ), NO_TITLE );
 		await page.goto( url );

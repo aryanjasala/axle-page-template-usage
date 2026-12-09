@@ -527,10 +527,15 @@ final class Command {
 	}
 
 	/**
-	 * Moves items per the plan saved for the active theme, with no limit.
+	 * Moves items per the plan saved for the active theme, with no limit, or reports the run that already did.
 	 *
-	 * Runs by itself when the theme is activated from wp-admin. Use this after
-	 * `wp theme activate`, or to run the plan again.
+	 * The plan runs by itself on the first request after a theme switch. After
+	 * `wp theme activate` that is the next WP-CLI command, so in a deploy script
+	 * the plan has already run, as one batch, when this command starts, and it
+	 * reports that run. It also finishes a switch from wp-admin that left items
+	 * for the background, in the same batch, and runs a plan the
+	 * axle_page_template_usage_apply_on_switch filter held back. It fails only
+	 * when the active theme has no plan and no run to report.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -540,7 +545,20 @@ final class Command {
 	 * @subcommand apply-mapping
 	 */
 	public function apply_mapping(): void {
-		$state = $this->theme_check->start( 0 );
+		$last = $this->theme_check->get_result();
+		$last = $last && get_stylesheet() === ( $last['stylesheet'] ?? '' ) && 'theme_update' !== ( $last['source'] ?? '' ) ? $last : null;
+
+		if ( $last && ! empty( $last['remaining'] ) ) {
+			$state = $this->theme_check->run( $last, 0 );
+		} else {
+			$state = $this->theme_check->start( 0 );
+			// Nothing left to move: say what the run on the switch did.
+			if ( $last && ( null === $state || ! $state['moved'] ) ) {
+				\WP_CLI::success( sprintf( 'The plan already ran when %s was activated: moved %d item(s). Batch: %s', $last['theme'] ?? get_stylesheet(), (int) $last['moved'], $last['moved'] ? $last['batch'] : '-' ) );
+				return;
+			}
+		}
+
 		if ( null === $state ) {
 			\WP_CLI::error( 'No plan is saved for the active theme.' );
 		}

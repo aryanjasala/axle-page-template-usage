@@ -69,6 +69,41 @@ test.describe( 'Axle Page Template Usage', () => {
 		expect( firstNoTitle ).toBeGreaterThan( lastDefault );
 	} );
 
+	test( 'sorting by template keeps every page on the default template together, whatever other fields it has', async ( { page } ) => {
+		// No template, but another custom field. Sorting used to read that field instead.
+		const other = wp( 'post', 'create', '--post_type=page', '--post_status=publish', '--post_title=PTU Custom field', '--meta_input={"zzz_note":"zzz"}', '--porcelain' );
+		const defaults = async () =>
+			( await page.locator( '#the-list .column-axle_page_template_usage' ).allInnerTexts() )
+				.map( ( text, index ) => ( 'Default' === text.trim() ? index : -1 ) )
+				.filter( ( index ) => index >= 0 );
+		try {
+			await page.goto( '/wp-admin/edit.php?post_type=page&orderby=axle_page_template_usage&order=asc' );
+			await expect( page.locator( '#the-list tr' ) ).toHaveCount( 5 );
+			expect( await defaults() ).toEqual( [ 0, 1 ] );
+
+			await page.goto( '/wp-admin/edit.php?post_type=page&orderby=axle_page_template_usage&order=desc' );
+			expect( await defaults() ).toEqual( [ 3, 4 ] );
+		} finally {
+			wp( 'post', 'delete', other, '--force' );
+		}
+	} );
+
+	test( 'a "Missing template" view next to All and Published lists the pages on a missing template', async ( { page } ) => {
+		await page.goto( '/wp-admin/edit.php?post_type=page' );
+		const view = page.locator( '.subsubsub li.aptu_missing a' );
+		await expect( view ).toHaveText( 'Missing template (1)' );
+		await expect( view ).not.toHaveAttribute( 'aria-current', 'page' );
+
+		await view.click();
+		await expect( page.locator( '#the-list .row-title' ) ).toHaveText( [ 'PTU Retired landing' ] );
+		await expect( page.locator( '.subsubsub li.aptu_missing a' ) ).toHaveAttribute( 'aria-current', 'page' );
+		await expect( page.locator( '.subsubsub li.all a' ) ).not.toHaveClass( /current/ );
+
+		// All brings the whole list back.
+		await page.locator( '.subsubsub li.all a' ).click();
+		await expect( page.locator( '#the-list tr' ) ).toHaveCount( 4 );
+	} );
+
 	test( 'quick edit keeps the column after saving', async ( { page } ) => {
 		await page.goto( '/wp-admin/edit.php?post_type=page' );
 

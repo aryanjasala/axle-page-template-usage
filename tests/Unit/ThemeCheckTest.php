@@ -241,4 +241,156 @@ final class ThemeCheckTest extends TestCase {
 		$this->assertSame( array(), $result['groups'], 'Nothing about posts is counted for someone who may only edit pages.' );
 		$this->assertSame( 0, $result['total'] );
 	}
+	/**
+	 * Sets up an installed theme "other" next to the active one, with pages and books on old.php.
+	 *
+	 * The active theme offers old.php. "other" offers landing (theme.json, pages only).
+	 */
+	private function other_theme_installed(): void {
+		$other = $this->theme();
+		$other->shouldReceive( 'errors' )->andReturn( false );
+		$other->shouldReceive( 'exists' )->andReturn( true );
+		$other->shouldReceive( 'get' )->with( 'Name' )->andReturn( 'Other' );
+		$active = Mockery::mock( 'WP_Theme' );
+		$active->shouldReceive( 'get_page_templates' )->andReturn( array( 'old.php' => 'Old' ) );
+
+		Functions\when( 'get_stylesheet' )->justReturn( 'active' );
+		Functions\when( 'wp_get_themes' )->justReturn( array( 'other' => $other ) );
+		Functions\when( 'wp_get_theme' )->alias(
+			static function ( $stylesheet = '' ) use ( $other, $active ) {
+				return 'other' === $stylesheet ? $other : $active;
+			}
+		);
+		Functions\when( 'get_post_types' )->justReturn( array( 'page', 'book' ) );
+		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_post_type_object' )->alias(
+			static function ( $name ) {
+				return new \WP_Post_Type( $name );
+			}
+		);
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'wp_cache_get' )->alias(
+			static function ( $key ) {
+				return in_array( $key, array( 'counts:page', 'counts:book' ), true ) ? array( 'old.php' => 2 ) : false;
+			}
+		);
+		Functions\when( 'sanitize_key' )->returnArg();
+		Functions\when( 'wp_list_pluck' )->alias(
+			static function ( $items, $field ) {
+				return array_map(
+					static function ( $item ) use ( $field ) {
+						return is_object( $item ) ? $item->$field : $item[ $field ];
+					},
+					$items
+				);
+			}
+		);
+	}
+
+	public function test_saving_a_plan_keeps_the_entries_for_post_types_the_person_does_not_cover(): void {
+		$this->other_theme_installed();
+		$this->options[ ThemeCheck::OPTION_MAPS ] = array(
+			'other' => array(
+				'map'  => array(
+					'page' => array( 'old.php' => 'default' ),
+					'book' => array( 'old.php' => 'default' ),
+				),
+				'time' => 1,
+				'user' => 2,
+			),
+		);
+
+		// Someone who can only edit pages saves the page entries.
+		$saved = $this->check->save_mapping( 'other', array( 'page' => array( 'old.php' => 'landing' ) ), array( 'page' ) );
+
+		$this->assertSame( array( 'page' => array( 'old.php' => 'landing' ) ), $saved );
+		$this->assertEquals(
+			array(
+				'page' => array( 'old.php' => 'landing' ),
+				'book' => array( 'old.php' => 'default' ),
+			),
+			$this->options[ ThemeCheck::OPTION_MAPS ]['other']['map'],
+			'The book entry another person planned stays.'
+		);
+	}
+
+	public function test_removing_a_plan_works_for_a_theme_that_is_active_or_gone(): void {
+		Functions\when( 'get_stylesheet' )->justReturn( 'active' );
+		Functions\when( 'wp_get_themes' )->justReturn( array() );
+		$this->options[ ThemeCheck::OPTION_MAPS ] = array(
+			'active' => array( 'map' => array( 'page' => array( 'x' => 'default' ) ) ),
+			'gone'   => array( 'map' => array( 'page' => array( 'y' => 'default' ) ) ),
+			'other'  => array( 'map' => array( 'page' => array( 'z' => 'default' ) ) ),
+		);
+		Actions\expectDone( 'axle_page_template_usage_mapping_saved' )->twice();
+
+		$this->check->remove_mapping( 'active' );
+		$this->check->remove_mapping( 'gone' );
+
+		$this->assertSame( array( 'other' ), array_keys( $this->options[ ThemeCheck::OPTION_MAPS ] ) );
+	}
+
+	public function test_a_specific_template_in_the_plan_moves_before_the_missing_catch_all(): void {
+		$active = Mockery::mock( 'WP_Theme' );
+		$active->shouldReceive( 'get_page_templates' )->andReturn( array( 'landing' => 'Landing' ) );
+		Functions\when( 'wp_get_theme' )->justReturn( $active );
+		Functions\when( 'wp_generate_uuid4' )->justReturn( 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' );
+		Functions\when( 'wp_parse_id_list' )->alias(
+			static function ( $ids ) {
+				return array_map( 'intval', (array) $ids );
+			}
+		);
+		Functions\when( 'wp_cache_delete' )->justReturn( true );
+		Functions\when( 'wp_clear_scheduled_hook' )->justReturn( 0 );
+		$moved = array();
+		Functions\when( 'update_post_meta' )->alias(
+			static function ( $id, $key, $value ) use ( &$moved ) {
+				$moved[ $id ] = $value;
+				return true;
+			}
+		);
+		// "missing" was saved first, as `set-mapping <theme> missing default` then `set-mapping <theme> old.php landing` do.
+		$this->options[ ThemeCheck::OPTION_MAPS ] = array(
+			'other' => array(
+				'map' => array(
+					'page' => array(
+						'missing' => 'default',
+						'old.php' => 'landing',
+					),
+				),
+			),
+		);
+		// Page 5 is on old.php, page 6 on another lost template.
+		\WP_Query::$queue = array(
+			array( 'posts' => array( 5 ) ),
+			array( 'posts' => array() ),
+			array( 'found_posts' => 0 ),
+			array( 'posts' => array( 6 ) ),
+			array( 'posts' => array() ),
+			array( 'found_posts' => 0 ),
+		);
+
+		$state = $this->check->run(
+			array(
+				'stylesheet' => 'other',
+				'batch'      => 'b1',
+				'user'       => 1,
+				'moved'      => 0,
+				'errors'     => 0,
+			),
+			0
+		);
+
+		$this->assertSame( 'old.php', \WP_Query::$made[0]['meta_query'][0]['value'], 'The specific entry runs first.' );
+		$this->assertSame(
+			array(
+				5 => 'landing',
+				6 => 'default',
+			),
+			$moved,
+			'The page on old.php gets the template chosen for it, not the catch-all.'
+		);
+		$this->assertSame( 2, $state['moved'] );
+	}
 }

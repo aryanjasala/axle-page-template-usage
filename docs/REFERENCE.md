@@ -45,7 +45,19 @@ wp axle-page-template-usage set-mapping <theme> <from> <to> [--post_type=<type>]
 wp axle-page-template-usage apply-mapping
 ```
 
-`set-mapping` saves one entry of the plan for `<theme>`: items on `<from>` (a template, or `missing` for every template the theme lacks) get `<to>` (a template of that theme, or `default`). `apply-mapping` moves items per the saved plan of the **active** theme, with no limit. Core runs the plan by itself on the first request after a theme switch, including the first WP-CLI command after `wp theme activate`. The `axle_page_template_usage_apply_on_switch` filter turns that off.
+`set-mapping` saves one entry of the plan for `<theme>`: items on `<from>` (a template, or `missing` for every template the theme lacks) get `<to>` (a template of that theme, or `default`). A choice for one template always wins over `missing`, whatever order the entries were saved in.
+
+Core runs the plan by itself on the first request after a theme switch. After `wp theme activate` that request is the next WP-CLI command, and in WP-CLI the plan moves every item at once, as one batch. So a deploy script needs nothing more than:
+
+```sh
+wp axle-page-template-usage set-mapping twentytwentyfive templates/landing.php default
+wp theme activate twentytwentyfive
+wp axle-page-template-usage apply-mapping   # reports the run: moved N item(s), and the batch to undo
+```
+
+`apply-mapping` exits 0 and reports the run that already happened, or runs the plan of the **active** theme with no limit when it has not run yet (the `axle_page_template_usage_apply_on_switch` filter held it back), or finishes a switch from wp-admin that left items for the background, in the same batch. It fails only when the active theme has no plan and no run to report.
+
+Deleting a theme removes its plan, so installing it again later moves nothing by surprise.
 
 ```sh
 wp axle-page-template-usage check-update [<theme>] [--cached] [--format=<format>]
@@ -53,7 +65,7 @@ wp axle-page-template-usage plan-update <theme> [<from>] [<to>] [--post_type=<ty
 wp axle-page-template-usage apply-update-plan
 ```
 
-`check-update` downloads the waiting update of the active theme (or its parent) to a temporary file, reads its template names without running any theme code, deletes it, and lists the templates in use that the update takes away, with item counts. It installs and moves nothing. It exits with code 1 when any item would lose its template. `--cached` reuses the last check (kept for a day). `plan-update` saves what to use instead for one template (`--clear` removes the whole plan). The pages move right after the update is installed, as one history batch (source `theme_update`) with Undo. `apply-update-plan` runs a plan whose update is already installed, for when the `axle_page_template_usage_apply_on_update` filter turned the automatic run off.
+`check-update` downloads the waiting update of the active theme (or its parent) to a temporary file, reads its template names without running any theme code, deletes it, and lists the templates in use that the update takes away, with item counts. It installs and moves nothing. It exits with code 1 when any item would lose its template. `--cached` reuses the last check (kept for a day). `plan-update` saves what to use instead for one template (`--clear` removes the whole plan). The pages move right after the update is installed, as one history batch (source `theme_update`) with Undo. `apply-update-plan` runs a plan whose update is already installed, for when the `axle_page_template_usage_apply_on_update` filter turned the automatic run off. A plan only runs while its theme is still the active theme or its parent: switching to another theme drops it, as an update of a theme pages do not use cannot take their template.
 
 ```sh
 wp axle-page-template-usage history [--post=<id>] [--source=<source>] [--user_id=<id>] [--batch=<batch>] [--limit=<n>] [--format=<format>]
@@ -79,13 +91,14 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_missing_notice_message` | filter | `( string $message, array $rows, int $total )`. The sentence of the missing template notice on Appearance > Template Usage |
 | `axle_page_template_usage_move_preview_size` | filter | `( int $size )`. Example pages the Missing tab lists before a move. Default 10 |
 | `axle_page_template_usage_health_result` | filter | `( array $result, array $rows )`. The Site Health result for missing templates |
-| `axle_page_template_usage_can_preview` | filter | `( bool $allowed, WP_Post $post )`. Last word on whether the user may preview a page. The default needs access to the post type and the right to edit the page |
+| `axle_page_template_usage_missing_view` | filter | `( bool $show, string $post_type, int $count )`. Whether a list screen gets the "Missing template (N)" view next to All and Published. Shown while items the user can see are on a missing template |
+| `axle_page_template_usage_can_preview` | filter | `( bool $allowed, WP_Post $post )`. Last word on whether the user may preview a page. The default needs access to the post type and the right to edit the page. The posts page is never offered: WordPress shows it in the blog's template |
 | `axle_page_template_usage_preview_lifetime` | filter | `( int $seconds )`. How long a preview link works. Default one day |
 | `axle_page_template_usage_preview_message` | filter | `( string $message, int $post_id, string $template )`. The sentence on the preview bar |
 | `axle_page_template_usage_preview_started` | action | `( int $post_id, string $template )`. Fires when a page is shown with another template as a preview |
 | `axle_page_template_usage_preview_applied` | action | `( int $post_id, string $template, string $previous )`. Fires after "Use this template" saved it |
 | `axle_page_template_usage_post_types` | filter | `( string[] $post_types )`. Post types to look at. Types without templates are left out on their own |
-| `axle_page_template_usage_sortable` | filter | `( bool $sortable, string $post_type )`. Return `false` to turn off sorting by template, which joins postmeta and is slow on very large sites |
+| `axle_page_template_usage_sortable` | filter | `( bool $sortable, string $post_type )`. Return `false` to turn off sorting by template, which reads each item's template from postmeta and is slow on very large sites |
 | `axle_page_template_usage_capability` | filter | `( string $capability )`. Who may open Appearance > Template Usage. Default `edit_pages` |
 | `axle_page_template_usage_move_limit` | filter | `( int $limit, string $post_type )`. Items one Move click handles. Default 500 |
 | `axle_page_template_usage_before_reassign` | action | `( string $post_type, string $from, string $to, int $limit )`. Fires before items move, from the screen or WP-CLI |
@@ -100,7 +113,7 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_update_plan_saved` | action | `( string $stylesheet, array $map )`. Fires after the plan for an update was saved. An empty map means it was cleared |
 | `axle_page_template_usage_update_plan_lifetime` | filter | `( int $seconds )`. How long a plan waits for its update. Default 14 days |
 | `axle_page_template_usage_apply_on_update` | filter | `( bool $apply )`. Return `false` to keep a plan until `apply-update-plan` runs it |
-| `axle_page_template_usage_update_health_result` | filter | `( array $result, string[] $affected )`. The Site Health result for an update that takes away templates |
+| `axle_page_template_usage_update_health_result` | filter | `( array $result, string[] $affected, string[] $unchecked )`. The Site Health result for an update that takes away templates. `$unchecked` names the themes with a waiting update nobody checked while pages use templates, which is reported as recommended too |
 | `axle_page_template_usage_counts_cover_all` | filter | `( bool $all, string $post_type, int $user )`. Whether counts cover every item for the current user. By default only users who can edit others' items and read private ones, and WP-CLI and cron, see every item |
 | `axle_page_template_usage_preview_options` | filter | `( array $options, int $post_id, string $template )`. The templates the preview bar offers to try next |
 | `axle_page_template_usage_preview_switched` | action | `( int $post_id, string $template )`. Fires when someone picks another template in the preview bar |
@@ -108,13 +121,14 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_theme_templates` | filter | `( array $templates, string $stylesheet, string $post_type, WP_Theme $theme )`. Templates a theme that is not active offers, when checking it |
 | `axle_page_template_usage_theme_check_sample_size` | filter | `( int $size )`. Example items listed under each template in the check. Default 5 |
 | `axle_page_template_usage_theme_mapping` | filter | `( array $mapping, string $stylesheet )`. The plan used on activation, `post type => ( from => to )`. `missing` as `from` means every template the theme lacks |
-| `axle_page_template_usage_switch_batch_size` | filter | `( int $size, string $stylesheet )`. Items moved per request after a theme switch. Default 500, the rest follows in the background |
+| `axle_page_template_usage_switch_batch_size` | filter | `( int $size, string $stylesheet )`. Items moved per request after a theme switch. Default 500, the rest follows in the background. WP-CLI has no limit |
 | `axle_page_template_usage_apply_on_switch` | filter | `( bool $apply, string $stylesheet )`. Return `false` to keep the plan and run it by hand |
 | `axle_page_template_usage_show_switch_notice` | filter | `( bool $show, array $state )`. Whether the notice with the Undo shows after a switch |
-| `axle_page_template_usage_mapping_saved` | action | `( string $stylesheet, array $mapping )`. Fires after a plan is saved or cleared (empty mapping) |
+| `axle_page_template_usage_mapping_saved` | action | `( string $stylesheet, array $mapping )`. Fires after a plan is saved, removed or dropped with its deleted theme (empty mapping). Saving from the screen keeps the entries of post types the person cannot edit |
 | `axle_page_template_usage_mapping_applied` | action | `( string $stylesheet, array $state )`. Fires after items moved to match a theme that was just activated, once per run |
 | `axle_page_template_usage_history_cap` | filter | `( int $cap )`. Changes the history keeps, oldest dropped first. Default 10000, minimum 100 |
 | `axle_page_template_usage_history_retention_days` | filter | `( int $days )`. Days an entry is kept. Default 365, 0 for no age limit |
+| `axle_page_template_usage_network_user_sites` | filter | `( int[] $site_ids, int $user_id )`. On multisite, the sites whose history forgets a user deleted from the network. Default every site, on every network. Sites without the history table are skipped |
 | `axle_page_template_usage_history_should_record` | filter | `( bool $record, array $entry )`. Return `false` to leave a change out of the history |
 | `axle_page_template_usage_history_recorded` | action | `( array $entry )`. Fires when a change is recorded, before it is written |
 | `axle_page_template_usage_history_per_page` | filter | `( int $per_page )`. Entries per page on the History tab. Default 20 |

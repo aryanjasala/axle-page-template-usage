@@ -115,7 +115,7 @@ final class Preview implements Service {
 	 * Whether the current user may preview a page.
 	 *
 	 * Needs access to the post type (see ReportPage::can_access()), and the
-	 * right to edit this page.
+	 * right to edit this page. Never the posts page: WordPress ignores its template.
 	 *
 	 * @param int $post_id Page.
 	 * @return bool
@@ -123,6 +123,11 @@ final class Preview implements Service {
 	public static function can_preview( int $post_id ): bool {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post || ! ReportPage::can_access( $post->post_type ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		// WordPress shows the posts page as the blog, in the blog's template, and never reads its own.
+		if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $post_id ) {
 			return false;
 		}
 
