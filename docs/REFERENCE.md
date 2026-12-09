@@ -14,7 +14,7 @@ wp axle-page-template-usage reassign <from> <to> [--post_type=<type>]
 
 Moves every item from one template to another, 100 at a time, with no limit. `<from>` is a template file or slug, `default`, or `missing` for every template the theme no longer has. `<to>` is a template the theme offers, or `default`. `--post_type` defaults to `page`.
 
-The Move button on Appearance > Axle Page Template Usage moves at most 500 items per click, skips items you are not allowed to edit, and says how many are left. Every move gets a batch ID, shown on the Move notice and printed by the command.
+The Move button on Appearance > Template Usage moves at most 500 items per click, skips items you are not allowed to edit, and says how many are left. Every move gets a batch ID, shown on the Move notice and printed by the command.
 
 ```sh
 wp axle-page-template-usage missing [--post_type=<type>] [--format=<format>]
