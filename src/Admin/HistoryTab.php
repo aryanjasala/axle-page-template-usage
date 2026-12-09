@@ -316,7 +316,7 @@ final class HistoryTab implements Service {
 						</td>
 						<td><?php echo esc_html( $this->user_name( (int) $entry->user_id ) ); ?></td>
 						<td>
-							<span class="axle-badge axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
+							<span class="axle-badge aptu-source axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
 							<?php if ( '' !== $entry->batch ) : ?>
 								<br><a class="aptu-batch-link" href="<?php echo esc_url( self::url( array( 'batch' => $entry->batch ) ) ); ?>"><?php esc_html_e( 'Whole batch', 'axle-page-template-usage' ); ?></a>
 							<?php endif; ?>

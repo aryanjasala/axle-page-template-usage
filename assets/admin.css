@@ -156,6 +156,11 @@
 	vertical-align: top;
 }
 
+/* Source names are short; "WP-CLI" must not break at its hyphen now that badges wrap. */
+.aptu-history-table .aptu-source {
+	white-space: nowrap;
+}
+
 .aptu-history-table .aptu-default {
 	color: #50575e;
 }
