@@ -99,6 +99,18 @@ final class PreviewTest extends TestCase {
 		$this->assertFalse( Preview::can_preview( 2 ) );
 	}
 
+	public function test_the_posts_page_is_not_offered_for_preview_as_wordpress_ignores_its_template(): void {
+		$this->options['show_on_front']  = 'page';
+		$this->options['page_for_posts'] = 1;
+
+		$this->assertFalse( Preview::can_preview( 1 ) );
+		$this->assertSame( '', $this->preview->url( 1, 'page-wide' ) );
+
+		// Only while it is the posts page: with latest posts on the front, it is a page like any other.
+		$this->options['show_on_front'] = 'posts';
+		$this->assertTrue( Preview::can_preview( 1 ) );
+	}
+
 	public function test_a_preview_link_is_only_made_for_a_template_the_theme_offers(): void {
 		$this->assertStringContainsString( Preview::ARG . '=page-wide', $this->preview->url( 1, 'page-wide' ) );
 		$this->assertStringContainsString( Preview::TOKEN_ARG . '=', $this->preview->url( 1, 'default' ) );
