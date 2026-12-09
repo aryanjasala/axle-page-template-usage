@@ -96,7 +96,8 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the read-only get-report, get-missing, get-preview-url and
+	 * check-theme abilities.
 	 */
 	public function register_abilities(): void {
 		$post_type = array(

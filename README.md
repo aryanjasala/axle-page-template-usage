@@ -34,18 +34,18 @@ WordPress lets you pick a template for each page but never shows which one is in
 ## Features
 
 - **Template column** on Pages, and on any post type with templates, linked to everything else on that template
-- **Filter with counts**: every template the theme offers and how many pages use it, so 0 means unused
-- **Sort** the list by template
+- Filter with counts: every template the theme offers and how many pages use it, so 0 means unused
+- Sort the list by template
 - **Missing templates** flagged in red, with a filter and a **Missing template (N)** view that list them
-- **Which pages show this header**: with a block theme, every template part (header, footer and the rest) with the pages and posts that show it, from the templates, Site Editor copies, nested parts and patterns. Click a count to list those pages. A **Where it shows** panel says the same in the Site Editor, next to the part you are about to change. Parts that templates point at but the theme lacks are marked **Missing**, and Site Health reports them
-- **Catch templates that went missing**: after a theme update, a theme switch and once a day (for Git and SFTP deploys), the plugin compares the theme's templates with the pages. It shows a notice on Appearance > Template Usage, adds a Site Health test, and can send one email (off by default) with the template names and page counts
+- Template part usage: with a block theme, every template part (header, footer and the rest) with the pages and posts that show it, from the templates, Site Editor copies, nested parts and patterns. Click a count to list those pages. A **Where it shows** panel says the same in the Site Editor, next to the part you are about to change. Parts that templates point at but the theme lacks are marked **Missing**, and Site Health reports them
+- Catch templates that went missing: after a theme update, a theme switch and once a day (for Git and SFTP deploys), the plugin compares the theme's templates with the pages. It shows a notice on Appearance > Template Usage, adds a Site Health test, and can send one email (off by default) with the template names and page counts
 - **Missing tab**: each missing template with its pages, since when, and the closest template the theme still has (same file name in another folder, the same template name, or the default). **Preview the move**, then move the pages with an **Undo**. Nothing changes by itself
 - **Preview with...**: open a page's front end with another template before you change it. Only for you, nothing is saved, search engines are told to ignore it, and a bar in the colours of the admin bar offers a **Try** select for the next template, **Use this template** and **Close**
 - **Appearance > Template Usage**: every template on one screen, with a one-click **Move everything to** for each
-- **Check a theme update before it runs**: on the Check a theme tab, linked from the theme's update notice on the Themes screen, **Which pages lose their template?** reads the update package without installing it or running any of its code, and lists the pages that would lose their template. Pick what they use instead and the move runs right after the update, with an **Undo**
-- **Counts only for what you can see**: a role that cannot read private pages gets counts and titles without them
-- **Check a theme before switching**: lists every page that would lose its template under an installed theme, lets you choose what to use instead, and applies the plan when the theme is activated, with an **Undo**
-- **Template history**: every template change with who, when and where it came from, filters, a link per page, and undo for one change or a whole batch
+- Check a theme update before it runs: on the Check a theme tab, linked from the theme's update notice on the Themes screen, **Which pages lose their template?** reads the update package without installing it or running any of its code, and lists the pages that would lose their template. Pick what they use instead and the move runs right after the update, with an **Undo**
+- Counts only for what you can see: a role that cannot read private pages gets counts and titles without them
+- Check a theme before switching: lists every page that would lose its template under an installed theme, lets you choose what to use instead, and applies the plan when the theme is activated, with an **Undo**
+- Template history: every template change with who, when and where it came from, filters, a link per page, and undo for one change or a whole batch
 - Classic themes (PHP templates, `Template Post Type`) and block themes (`theme.json` and Site Editor templates)
 - No settings. The history keeps the latest 10,000 changes (and deletes entries after a year), and the privacy tools cover it
 
