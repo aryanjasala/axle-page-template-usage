@@ -19,7 +19,7 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 * The column shows the template name. Click it to see every page that uses the same template.
 * The filter lists every template the theme offers, with the number of pages using each one. A count of 0 means the template is unused.
 * Click the column heading to sort pages by template.
-* **Missing templates** are shown in red. If you switch themes or delete a template file, pages that used it fall back to the default template without any warning. This plugin lists them so you can fix them.
+* **Missing templates** are shown in red, and a **Missing template (N)** view next to All and Published lists those pages. If you switch themes or delete a template file, pages that used it fall back to the default template without any warning. This plugin lists them so you can fix them.
 
 **Appearance > Template Usage** shows every template on one screen: how many pages use it, which templates are unused, and which pages point at templates that no longer exist. Move every page off a template in one click, for example from a missing template to the default one, or from an old template you want to delete.
 **Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice on Appearance > Template Usage shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
@@ -47,7 +47,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 * `wp axle-page-template-usage missing` lists the templates pages use but the theme lacks, with a suggested replacement. It exits with code 1 when any is missing, so a deploy can fail on it. `missing-alert on|off` turns the email on or off.
 * `wp --user=<user> axle-page-template-usage preview-url <post_id> <template>` prints a preview link for that user.
 * `wp axle-page-template-usage check-theme <theme>` lists what would lose its template under an installed theme.
-* `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead, and `apply-mapping` runs the saved plan for the active theme.
+* `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead. In a deploy, `wp theme activate <theme>` then `wp axle-page-template-usage apply-mapping`: the plan runs once, as one batch, on the first command after the switch, and `apply-mapping` reports it.
 * `wp axle-page-template-usage check-update` lists what the waiting update of the active theme would take away, and exits with code 1 when any page would lose its template. `plan-update <theme> <from> <to>` saves what to use instead, and `apply-update-plan` runs a plan whose update is installed.
 * `wp axle-page-template-usage history` lists recorded changes, `undo <id>` and `undo-batch <batch>` undo them.
 
@@ -77,7 +77,7 @@ People who can edit pages, which by default means Editors and Administrators. Ea
 
 = How do I find out when a theme update removes a template? =
 
-The plugin looks after every theme update and theme switch, and once a day. When pages use a template the theme no longer has, you see a notice on Appearance > Template Usage, a Site Health item, a red badge on the Missing tab, and the pages are marked in red on the Pages screen. Turn on the email on the Missing tab to get one message with the template names and page counts. Run `wp axle-page-template-usage missing` in a deploy script to fail the deploy.
+The plugin looks after every theme update and theme switch, and once a day. When pages use a template the theme no longer has, you see a notice on Appearance > Template Usage, a Site Health item, a red badge on the Missing tab, and on the Pages screen the pages are marked in red, with a Missing template view next to All and Published. Site Health also says when a theme update is waiting and nobody checked it, while pages use templates. Turn on the email on the Missing tab to get one message with the template names and page counts. Run `wp axle-page-template-usage missing` in a deploy script to fail the deploy.
 
 = Does the plugin fix missing templates by itself? =
 
@@ -93,7 +93,7 @@ No. The check only reads. Saving a plan stores it, and it runs only when you act
 
 = What happens on a theme switch with thousands of pages? =
 
-The first 500 pages move during the switch (the number can be changed with the `axle_page_template_usage_switch_batch_size` filter). The rest follows in the background, a minute later, or at once with the "Move the rest now" button in the notice. Over WP-CLI, `wp axle-page-template-usage apply-mapping` moves them all.
+The first 500 pages move during the switch (the number can be changed with the `axle_page_template_usage_switch_batch_size` filter). The rest follows in the background, a minute later, or at once with the "Move the rest now" button in the notice, or with `wp axle-page-template-usage apply-mapping`. A switch with `wp theme activate` moves them all at once, on the next WP-CLI command.
 
 = Why can a change not be undone? =
 

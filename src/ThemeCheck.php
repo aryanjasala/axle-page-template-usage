@@ -54,6 +54,7 @@ final class ThemeCheck implements Service {
 		add_action( 'after_switch_theme', array( $this, 'on_switch' ), 20 );
 		add_action( self::CRON, array( $this, 'continue_switch' ) );
 		add_action( 'axle_page_template_usage_batch_undone', array( $this, 'on_batch_undone' ), 10, 2 );
+		add_action( 'deleted_theme', array( $this, 'on_theme_deleted' ), 10, 2 );
 	}
 
 	/**
@@ -90,6 +91,21 @@ final class ThemeCheck implements Service {
 		 * @param string $stylesheet Theme being activated.
 		 */
 		return max( 1, (int) apply_filters( 'axle_page_template_usage_switch_batch_size', self::DEFAULT_BATCH, $stylesheet ) );
+	}
+
+	/**
+	 * Most items one run of a plan moves in this request: the batch size, or every item in WP-CLI.
+	 *
+	 * Core runs the plan on the first request after a switch. After `wp theme
+	 * activate` that is the next WP-CLI command, which has no time limit, so
+	 * the whole plan runs there as one batch instead of half there and half in
+	 * the background.
+	 *
+	 * @param string $stylesheet Theme the plan is for.
+	 * @return int 0 for no limit.
+	 */
+	public static function run_limit( string $stylesheet ): int {
+		return defined( 'WP_CLI' ) && WP_CLI ? 0 : self::batch_size( $stylesheet );
 	}
 
 	/**
@@ -392,11 +408,15 @@ final class ThemeCheck implements Service {
 	/**
 	 * Saves the mapping for a theme, after checking every entry against what the theme offers.
 	 *
+	 * Entries for post types outside $covered stay as they were, so someone who
+	 * can edit fewer post types never wipes what another person planned.
+	 *
 	 * @param string                               $stylesheet Theme folder name.
 	 * @param array<string, array<string, string>> $mapping    Post type => ( template to replace => template to use ).
-	 * @return array<string, array<string, string>>|\WP_Error The mapping as saved.
+	 * @param string[]|null                        $covered    Post types this mapping speaks for, such as the ones the current user can edit. Null for every one.
+	 * @return array<string, array<string, string>>|\WP_Error The entries saved for the covered post types.
 	 */
-	public function save_mapping( string $stylesheet, array $mapping ) {
+	public function save_mapping( string $stylesheet, array $mapping, ?array $covered = null ) {
 		$check = $this->check( $stylesheet );
 		if ( is_wp_error( $check ) ) {
 			return $check;
@@ -423,9 +443,11 @@ final class ThemeCheck implements Service {
 
 		$maps = get_option( self::OPTION_MAPS, array() );
 		$maps = is_array( $maps ) ? $maps : array();
-		if ( $clean ) {
+		$old  = isset( $maps[ $stylesheet ]['map'] ) && is_array( $maps[ $stylesheet ]['map'] ) ? $maps[ $stylesheet ]['map'] : array();
+		$map  = array_merge( null === $covered ? array() : array_diff_key( $old, array_flip( $covered ) ), $clean );
+		if ( $map ) {
 			$maps[ $stylesheet ] = array(
-				'map'  => $clean,
+				'map'  => $map,
 				'time' => time(),
 				'user' => get_current_user_id(),
 			);
@@ -438,11 +460,35 @@ final class ThemeCheck implements Service {
 		 * Fires after a mapping was saved for a theme. An empty mapping means it was cleared.
 		 *
 		 * @param string                               $stylesheet Theme folder name.
-		 * @param array<string, array<string, string>> $clean      Post type => ( template to replace => template to use ).
+		 * @param array<string, array<string, string>> $map        Post type => ( template to replace => template to use ), every post type.
 		 */
-		do_action( 'axle_page_template_usage_mapping_saved', $stylesheet, $clean );
+		do_action( 'axle_page_template_usage_mapping_saved', $stylesheet, $map );
 
 		return $clean;
+	}
+
+	/**
+	 * Removes the plan of a theme, whether it is installed, active or gone.
+	 *
+	 * @param string $stylesheet Theme folder name.
+	 */
+	public function remove_mapping( string $stylesheet ): void {
+		$this->clear_mapping( $stylesheet );
+
+		/** This action is documented in src/ThemeCheck.php */
+		do_action( 'axle_page_template_usage_mapping_saved', $stylesheet, array() );
+	}
+
+	/**
+	 * A deleted theme takes its plan with it, so installing it again months later moves nothing by surprise.
+	 *
+	 * @param mixed $stylesheet Theme folder name.
+	 * @param mixed $deleted    Whether the theme was deleted.
+	 */
+	public function on_theme_deleted( $stylesheet, $deleted = true ): void {
+		if ( $deleted && is_string( $stylesheet ) && '' !== $stylesheet ) {
+			$this->remove_mapping( $stylesheet );
+		}
 	}
 
 	/**
@@ -474,7 +520,7 @@ final class ThemeCheck implements Service {
 		 * @param string $stylesheet Theme that was just activated.
 		 */
 		if ( apply_filters( 'axle_page_template_usage_apply_on_switch', true, $stylesheet ) ) {
-			$this->start( self::batch_size( $stylesheet ) );
+			$this->start( self::run_limit( $stylesheet ) );
 		}
 	}
 
@@ -538,7 +584,7 @@ final class ThemeCheck implements Service {
 	public function continue_switch(): void {
 		$state = get_option( self::OPTION_RESULT );
 		if ( is_array( $state ) && ! empty( $state['remaining'] ) && get_stylesheet() === ( $state['stylesheet'] ?? '' ) ) {
-			$this->run( $state, self::batch_size( (string) $state['stylesheet'] ) );
+			$this->run( $state, self::run_limit( (string) $state['stylesheet'] ) );
 		}
 	}
 
@@ -561,8 +607,15 @@ final class ThemeCheck implements Service {
 		foreach ( $mapping as $post_type => $pairs ) {
 			$post_type = (string) $post_type;
 			$known     = $this->templates->get_templates( $post_type );
+			$pairs     = (array) $pairs;
+			// The catch-all goes last, so a choice made for one template wins whatever order the plan was saved in.
+			if ( isset( $pairs['missing'] ) ) {
+				$catch_all = $pairs['missing'];
+				unset( $pairs['missing'] );
+				$pairs['missing'] = $catch_all;
+			}
 
-			foreach ( (array) $pairs as $from => $to ) {
+			foreach ( $pairs as $from => $to ) {
 				$from = 'missing' === (string) $from ? Templates::MISSING : (string) $from;
 
 				// A template this theme has needs no move. Everything else is checked by reassign().
@@ -589,14 +642,21 @@ final class ThemeCheck implements Service {
 
 		$state['remaining'] = $remaining;
 		$state['errors']    = (int) $state['errors'] + $errors;
-		update_option( self::OPTION_RESULT, $state, false );
+		// A run that changed nothing keeps the result of an earlier run for this theme, which has the notice and its Undo.
+		$earlier = get_option( self::OPTION_RESULT );
+		$quiet   = ! $state['moved'] && ! $remaining && ! $state['errors'] && is_array( $earlier ) && ( $earlier['stylesheet'] ?? '' ) === $stylesheet && ( $earlier['batch'] ?? '' ) !== $state['batch'] && ! empty( $earlier['moved'] );
+		if ( ! $quiet ) {
+			update_option( self::OPTION_RESULT, $state, false );
+		}
 
 		wp_clear_scheduled_hook( self::CRON );
 		if ( $remaining ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON );
 		} elseif ( 'theme_update' === $source ) {
 			unset( $state['mapping'] );
-			update_option( self::OPTION_RESULT, $state, false );
+			if ( ! $quiet ) {
+				update_option( self::OPTION_RESULT, $state, false );
+			}
 		} else {
 			$this->clear_mapping( $stylesheet );
 		}

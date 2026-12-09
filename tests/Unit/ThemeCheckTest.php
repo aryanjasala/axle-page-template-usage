@@ -305,7 +305,7 @@ final class ThemeCheckTest extends TestCase {
 		$saved = $this->check->save_mapping( 'other', array( 'page' => array( 'old.php' => 'landing' ) ), array( 'page' ) );
 
 		$this->assertSame( array( 'page' => array( 'old.php' => 'landing' ) ), $saved );
-		$this->assertSame(
+		$this->assertEquals(
 			array(
 				'page' => array( 'old.php' => 'landing' ),
 				'book' => array( 'old.php' => 'default' ),

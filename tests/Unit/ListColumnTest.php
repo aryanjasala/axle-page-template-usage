@@ -88,7 +88,7 @@ final class ListColumnTest extends TestCase {
 		return $query;
 	}
 
-	public function test_sorting_by_template_joins_only_the_template_meta_and_puts_every_default_page_together(): void {
+	public function test_sorting_by_template_reads_only_the_template_meta_and_puts_every_default_page_together(): void {
 		$query = $this->sorted_query( 'DESC' );
 		// The old recipe, EXISTS OR NOT EXISTS, joins every meta row of a page and sorts pages without a template by some other value.
 		$query->shouldNotReceive( 'set' )->with( 'meta_query', Mockery::any() );
@@ -106,7 +106,7 @@ final class ListColumnTest extends TestCase {
 		);
 
 		$this->assertSame( '', $clauses['join'], 'No join, so a page is never listed twice.' );
-		$this->assertMatchesRegularExpression( "/^COALESCE\\( NULLIF\\( \\( SELECT .+ meta_key = '_wp_page_template' .+ LIMIT 1 \\), '' \\), 'default' \\) DESC, /s", $clauses['orderby'] );
+		$this->assertMatchesRegularExpression( "/^COALESCE\\( NULLIF\\( \\( SELECT .+\\.meta_key = '_wp_page_template' .+ LIMIT 1 \\), '' \\), 'default' \\) DESC, /s", $clauses['orderby'] );
 		$this->assertStringContainsString( 'wp_posts.ID', $clauses['orderby'], 'Pages on one template keep a fixed order, so paging is stable.' );
 	}
 

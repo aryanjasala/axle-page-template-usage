@@ -351,9 +351,10 @@ final class ThemeCheckTab implements Service {
 
 		$stylesheet = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
 		$raw        = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? map_deep( wp_unslash( $_POST['map'] ), 'sanitize_text_field' ) : array();
-		// A plan only covers the post types this user can edit.
-		$raw    = array_intersect_key( (array) $raw, array_flip( ReportPage::accessible_types() ) );
-		$result = $this->check->save_mapping( $stylesheet, $raw );
+		// A plan only covers the post types this user can edit. Other people's entries for the rest stay.
+		$types  = ReportPage::accessible_types();
+		$raw    = array_intersect_key( (array) $raw, array_flip( $types ) );
+		$result = $this->check->save_mapping( $stylesheet, $raw, $types );
 
 		if ( is_wp_error( $result ) ) {
 			ReportPage::redirect_back( array( 'aptu_error' => 'mapping' ), self::url( $stylesheet ) );
@@ -370,7 +371,8 @@ final class ThemeCheckTab implements Service {
 		$this->authorize();
 
 		$stylesheet = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
-		$this->check->save_mapping( $stylesheet, array() );
+		// No check of the theme first: a plan must go even when its theme is active now or deleted.
+		$this->check->remove_mapping( $stylesheet );
 		ReportPage::redirect_back( array( 'aptu_saved' => 0 ), self::url( $stylesheet ) );
 	}
 

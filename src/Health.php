@@ -148,8 +148,9 @@ final class Health implements Service {
 			'test'        => self::TEST_UPDATE,
 		);
 
-		$affected = array();
-		$total    = 0;
+		$affected  = array();
+		$unchecked = array();
+		$total     = 0;
 		if ( $this->updates && UpdateCheck::can_check() ) {
 			foreach ( $this->updates->pending_updates() as $stylesheet => $update ) {
 				$report = $this->updates->report( (string) $stylesheet );
@@ -158,6 +159,7 @@ final class Health implements Service {
 					$total     += $report['total'];
 				}
 			}
+			$unchecked = array_column( $this->updates->unchecked(), 'name' );
 		}
 
 		if ( $affected ) {
@@ -175,14 +177,26 @@ final class Health implements Service {
 				)
 			) . '</p>';
 			$result['actions'] = sprintf( '<p><a href="%s">%s</a></p>', esc_url( ThemeCheckTab::url() ), esc_html__( 'Check the update', 'axle-page-template-usage' ) );
+		} elseif ( $unchecked ) {
+			$result['status']      = 'recommended';
+			$result['label']       = _n( 'A theme update is waiting and was not checked', 'Theme updates are waiting and were not checked', count( $unchecked ), 'axle-page-template-usage' );
+			$result['description'] = '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: theme names, separated by commas. */
+					__( 'Nobody checked the waiting update of %s. Pages use templates, and an update can take a template away, so they would show the default layout. Check it before you update.', 'axle-page-template-usage' ),
+					implode( ', ', $unchecked )
+				)
+			) . '</p>';
+			$result['actions'] = sprintf( '<p><a href="%s">%s</a></p>', esc_url( ThemeCheckTab::url() ), esc_html__( 'Check the update', 'axle-page-template-usage' ) );
 		}
 
 		/**
 		 * Filters the Site Health result for a theme update that takes away templates.
 		 *
-		 * @param array<string, mixed> $result   Site Health result.
-		 * @param string[]             $affected Names of the themes whose update takes away templates in use.
+		 * @param array<string, mixed> $result    Site Health result.
+		 * @param string[]             $affected  Names of the themes whose update takes away templates in use.
+		 * @param string[]             $unchecked Names of the themes with a waiting update nobody checked, while pages use templates.
 		 */
-		return (array) apply_filters( 'axle_page_template_usage_update_health_result', $result, $affected );
+		return (array) apply_filters( 'axle_page_template_usage_update_health_result', $result, $affected, $unchecked );
 	}
 }
