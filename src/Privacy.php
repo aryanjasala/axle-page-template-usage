@@ -42,7 +42,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the exporter.
+	 * Adds the template history to Tools > Export Personal Data.
 	 *
 	 * @param array<string, mixed> $exporters Registered exporters.
 	 * @return array<string, mixed>
@@ -57,7 +57,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the eraser.
+	 * Adds the template history to Tools > Erase Personal Data.
 	 *
 	 * @param array<string, mixed> $erasers Registered erasers.
 	 * @return array<string, mixed>
