@@ -34,7 +34,8 @@
 
 		var id = 'aptu-confirm-' + ( ++counter );
 		var box = document.createElement( 'div' );
-		box.className = 'axle-confirm axle-confirm--danger aptu-confirm';
+		// Moves and undos can be undone again from the history: the warning box, not the danger one.
+		box.className = 'axle-confirm aptu-confirm';
 		box.setAttribute( 'role', 'group' );
 		box.setAttribute( 'aria-labelledby', id );
 

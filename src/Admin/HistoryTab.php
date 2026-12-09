@@ -410,7 +410,8 @@ final class HistoryTab implements Service {
 			<?php wp_nonce_field( self::ACTION_UNDO . $entry->id ); ?>
 			<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_UNDO ); ?>">
 			<input type="hidden" name="entry" value="<?php echo esc_attr( (string) $entry->id ); ?>">
-			<button type="submit" class="button">
+			<?php // A link-looking Undo on every row, as core's lists do, not a full button. ?>
+			<button type="submit" class="button-link">
 				<?php esc_html_e( 'Undo', 'axle-page-template-usage' ); ?>
 				<span class="screen-reader-text">
 					<?php

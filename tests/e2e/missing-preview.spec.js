@@ -70,7 +70,7 @@ test.describe( 'Missing templates', () => {
 
 	test( 'the Missing tab lists it with a suggestion, previews the move and moves it with an Undo', async ( { page } ) => {
 		await page.goto( MISSING );
-		await expect( page.locator( '.nav-tab-wrapper a' ).nth( 1 ) ).toHaveText( 'Missing 2' );
+		await expect( page.locator( '.nav-tab-wrapper a' ).nth( 1 ) ).toHaveText( 'Missing (2)' );
 
 		const row = page.locator( `tr[data-template="${ GONE }"]` );
 		await expect( row ).toContainText( 'No close match, so the default template' );

@@ -467,7 +467,7 @@ final class ThemeCheckTab implements Service {
 			</p>
 			<p class="aptu-switch-notice__actions">
 				<?php if ( $moved ) : ?>
-					<?php HistoryTab::render_undo_batch_form( (string) $state['batch'], $moved ); ?>
+					<?php HistoryTab::render_undo_batch_form( (string) $state['batch'], $moved, 'button-link' ); ?>
 				<?php endif; ?>
 				<?php if ( $left ) : ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aptu-inline-form">

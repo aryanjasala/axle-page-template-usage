@@ -101,7 +101,7 @@ final class ListColumn implements Service {
 				esc_url( PreviewTab::url( $post->ID ) ),
 				/* translators: %s: post title. */
 				esc_attr( sprintf( __( 'Preview "%s" with another template', 'axle-page-template-usage' ), get_the_title( $post ) ) ),
-				esc_html__( 'Preview with...', 'axle-page-template-usage' )
+				esc_html__( 'Preview with…', 'axle-page-template-usage' )
 			);
 		}
 

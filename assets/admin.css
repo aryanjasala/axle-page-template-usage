@@ -1,3 +1,5 @@
+/* Directions are logical, so the file serves right-to-left sites too. */
+
 /* List screens */
 .fixed .column-axle_page_template_usage {
 	width: 15%;
@@ -16,7 +18,7 @@
 	font-size: 16px;
 	width: 16px;
 	height: 16px;
-	margin-right: 2px;
+	margin-inline-end: 2px;
 	vertical-align: text-bottom;
 }
 
@@ -30,7 +32,8 @@
 .column-axle_page_template_usage .aptu-slug {
 	display: block;
 	padding: 0;
-	margin: 2px 0 0 20px;
+	margin: 2px 0 0;
+	margin-inline-start: 20px;
 	background: none;
 	color: #50575e;
 	word-break: normal;
@@ -40,7 +43,7 @@
 /* Report. Cards, stats and badges come from axle-ui.css. */
 .aptu-table .num {
 	width: 90px;
-	text-align: right;
+	text-align: end;
 }
 
 .aptu-table td {
@@ -48,7 +51,7 @@
 }
 
 .aptu-table .aptu-slug {
-	margin-left: 6px;
+	margin-inline-start: 6px;
 }
 
 .aptu-row--missing td:first-child strong {
@@ -61,6 +64,12 @@
 	display: flex;
 	gap: 6px;
 	align-items: center;
+}
+
+/* One width for every "Move everything to" select, so the Move buttons line up. */
+.aptu-reassign select {
+	width: 14em;
+	max-width: 100%;
 }
 
 @media screen and (max-width: 782px) {
@@ -95,12 +104,13 @@
 }
 
 .aptu-map-row .axle-badge {
-	margin-left: 6px;
+	margin-inline-start: 6px;
 }
 
 .aptu-inline-form {
 	display: inline-block;
-	margin: 0 8px 0 0;
+	margin: 0;
+	margin-inline-end: 8px;
 }
 
 .aptu-switch-notice__actions {
@@ -172,7 +182,7 @@
 .aptu-missing-table .num,
 .aptu-preview-table .num {
 	width: 90px;
-	text-align: right;
+	text-align: end;
 }
 
 .aptu-missing-table td,
@@ -187,7 +197,7 @@
 
 .aptu-move-sample {
 	margin: 8px 0 16px;
-	padding-left: 20px;
+	padding-inline-start: 20px;
 	list-style: disc;
 }
 
@@ -196,7 +206,7 @@
 }
 
 .aptu-preview-link {
-	margin-left: 8px;
+	margin-inline-start: 8px;
 }
 
 .aptu-alert-settings .description {

@@ -281,7 +281,7 @@ final class ReportPage implements Service {
 				array(
 					'id'      => 'preview',
 					'title'   => __( 'Preview', 'axle-page-template-usage' ),
-					'content' => '<p>' . esc_html__( 'Use "Preview with..." in a page row to open the page with another template. Only you see it, nothing is saved, and the bar at the bottom has "Use this template" and "Close". You can only preview pages you can edit.', 'axle-page-template-usage' ) . '</p>',
+					'content' => '<p>' . esc_html__( 'Use "Preview with…" in a page row to open the page with another template. Only you see it, nothing is saved, and the bar at the bottom has "Use this template" and "Close". You can only preview pages you can edit.', 'axle-page-template-usage' ) . '</p>',
 				),
 				array(
 					'id'      => 'theme',
@@ -368,18 +368,17 @@ final class ReportPage implements Service {
 		if ( ! self::can_check_themes() ) {
 			unset( $tabs['theme'] );
 		}
-		if ( 'preview' === $current ) {
-			$tabs['preview'] = __( 'Preview', 'axle-page-template-usage' );
-		}
+		// The preview picker belongs to Templates: no fifth tab (four at most).
+		$active  = 'preview' === $current ? 'templates' : $current;
 		$missing = $this->missing_tab ? $this->missing_tab->count() : 0;
 		?>
 		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Template usage views', 'axle-page-template-usage' ); ?>">
 			<?php foreach ( $tabs as $key => $label ) : ?>
-				<a class="<?php echo esc_attr( $key === $current ? 'nav-tab nav-tab-active' : 'nav-tab' ); ?>" href="<?php echo esc_url( 'templates' === $key ? self::url() : self::url( array( 'tab' => $key ) ) ); ?>" aria-current="<?php echo esc_attr( $key === $current ? 'page' : 'false' ); ?>"><?php echo esc_html( $label ); ?>
+				<a class="<?php echo esc_attr( $key === $active ? 'nav-tab nav-tab-active' : 'nav-tab' ); ?>" href="<?php echo esc_url( 'templates' === $key ? self::url() : self::url( array( 'tab' => $key ) ) ); ?>" aria-current="<?php echo esc_attr( $key === $current ? 'page' : 'false' ); ?>"><?php echo esc_html( $label ); ?>
 				<?php
 				if ( 'missing' === $key && $missing ) :
 					?>
-					<span class="axle-badge axle-badge--error"><?php echo esc_html( number_format_i18n( $missing ) ); ?></span><?php endif; ?></a>
+					<span class="count">(<?php echo esc_html( number_format_i18n( $missing ) ); ?>)</span><?php endif; ?></a>
 			<?php endforeach; ?>
 		</nav>
 		<?php
@@ -616,8 +615,9 @@ final class ReportPage implements Service {
 		echo '<div class="notice notice-success is-dismissible aptu-live"><p>' . esc_html( implode( ' ', $lines ) ) . '</p>';
 		if ( $moved && $batch && $this->history_tab ) {
 			echo '<p class="aptu-switch-notice__actions">';
-			HistoryTab::render_undo_batch_form( (string) $batch, $moved );
-			printf( ' <a class="button aptu-notice-link" href="%s">%s</a>', esc_url( HistoryTab::url( array( 'batch' => $batch ) ) ), esc_html__( 'See what changed', 'axle-page-template-usage' ) );
+			// In a notice, Undo reads as a link, as core's own Undo does.
+			HistoryTab::render_undo_batch_form( (string) $batch, $moved, 'button-link' );
+			printf( ' <a class="aptu-notice-link" href="%s">%s</a>', esc_url( HistoryTab::url( array( 'batch' => $batch ) ) ), esc_html__( 'See what changed', 'axle-page-template-usage' ) );
 			echo '</p>';
 		}
 		echo '</div>';
