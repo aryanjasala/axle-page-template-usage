@@ -49,7 +49,7 @@ test.describe( 'Access: only the post types you can edit', () => {
 		// The admin can edit both, so sees both.
 		await page.goto( REPORT );
 		await expect( page.locator( '.aptu-report__section h2' ) ).toHaveText( [ 'Posts', 'Pages' ] );
-		await expect( page.locator( '.nav-tab-wrapper a' ) ).toHaveText( [ 'Templates', 'Missing 2', 'Check a theme', 'History' ] );
+		await expect( page.locator( '.nav-tab-wrapper a' ) ).toHaveText( [ 'Templates', 'Missing (2)', 'Check a theme', 'History' ] );
 
 		const { context, page: user } = await logInAs( browser, USER, PASS );
 
@@ -59,7 +59,7 @@ test.describe( 'Access: only the post types you can edit', () => {
 		await expect( user.locator( `.aptu-report__section tr[data-template="${ PAGE_GONE }"]` ) ).toContainText( '1' );
 
 		// The theme check lists installed themes, so it needs switch_themes as well.
-		await expect( user.locator( '.nav-tab-wrapper a' ) ).toHaveText( [ 'Templates', 'Missing 1', 'History' ] );
+		await expect( user.locator( '.nav-tab-wrapper a' ) ).toHaveText( [ 'Templates', 'Missing (1)', 'History' ] );
 		await user.goto( `${ REPORT }&tab=theme&theme=twentytwentyfour` );
 		await expect( user.locator( '.aptu-theme-picker' ) ).toHaveCount( 0 );
 		await expect( user.locator( '.aptu-report__section h2' ) ).toHaveText( [ 'Pages' ] );

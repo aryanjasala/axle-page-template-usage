@@ -83,7 +83,7 @@ final class PreviewTab {
 		if ( ! $post instanceof \WP_Post || ! Preview::can_preview( $post_id ) ) :
 			?>
 			<div class="axle-empty aptu-preview-empty">
-				<p><?php esc_html_e( 'Choose a page to preview from a list of pages: open its row actions and pick "Preview with...". You can only preview pages you can edit.', 'axle-page-template-usage' ); ?></p>
+				<p><?php esc_html_e( 'Choose a page to preview from a list of pages: open its row actions and pick "Preview with…". You can only preview pages you can edit.', 'axle-page-template-usage' ); ?></p>
 				<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Go to Pages', 'axle-page-template-usage' ); ?></a>
 			</div>
 			<?php

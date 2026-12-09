@@ -316,7 +316,7 @@ final class HistoryTab implements Service {
 						</td>
 						<td><?php echo esc_html( $this->user_name( (int) $entry->user_id ) ); ?></td>
 						<td>
-							<span class="axle-badge axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
+							<span class="axle-badge aptu-source axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
 							<?php if ( '' !== $entry->batch ) : ?>
 								<br><a class="aptu-batch-link" href="<?php echo esc_url( self::url( array( 'batch' => $entry->batch ) ) ); ?>"><?php esc_html_e( 'Whole batch', 'axle-page-template-usage' ); ?></a>
 							<?php endif; ?>
@@ -410,7 +410,8 @@ final class HistoryTab implements Service {
 			<?php wp_nonce_field( self::ACTION_UNDO . $entry->id ); ?>
 			<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_UNDO ); ?>">
 			<input type="hidden" name="entry" value="<?php echo esc_attr( (string) $entry->id ); ?>">
-			<button type="submit" class="button">
+			<?php // A link-looking Undo on every row, as core's lists do, not a full button. ?>
+			<button type="submit" class="button-link">
 				<?php esc_html_e( 'Undo', 'axle-page-template-usage' ); ?>
 				<span class="screen-reader-text">
 					<?php
