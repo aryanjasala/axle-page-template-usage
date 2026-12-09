@@ -80,7 +80,8 @@ test.describe( 'Screenshots', () => {
 		await page.goto( '/wp-admin/themes.php?page=axle-page-template-usage&tab=theme' );
 		await page.locator( '.aptu-update-check' ).getByRole( 'button', { name: 'Check the update' } ).click();
 		await expect( page.locator( '.aptu-update-check .aptu-table' ).first() ).toBeVisible();
-		await page.locator( '.aptu-update-check' ).scrollIntoViewIfNeeded();
+		// Start at the tabs, so the picture shows it is the Check a theme tab. The panel still fits below them.
+		await page.evaluate( () => window.scrollTo( 0, document.querySelector( '.nav-tab-wrapper' ).getBoundingClientRect().top + window.scrollY - 46 ) );
 		await shot( page, 7 );
 	} );
 } );

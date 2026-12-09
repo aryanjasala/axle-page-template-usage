@@ -559,8 +559,8 @@ final class Command {
 	 * [--source=<source>]
 	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
 	 *
-	 * [--user=<id>]
-	 * : Only changes by this user ID. 0 for WP-CLI and other system changes.
+	 * [--user_id=<id>]
+	 * : Only changes by this user ID. 0 for WP-CLI and other system changes. Not --user, which WP-CLI keeps for itself: it only sets who runs the command.
 	 *
 	 * [--batch=<batch>]
 	 * : Only this batch.
@@ -581,6 +581,7 @@ final class Command {
 	 *
 	 *     wp axle-page-template-usage history --post=42
 	 *     wp axle-page-template-usage history --source=theme_switch --format=json
+	 *     wp axle-page-template-usage history --user_id=0
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Named arguments.
@@ -594,8 +595,8 @@ final class Command {
 		if ( isset( $assoc_args['post'] ) ) {
 			$query['post_id'] = (int) $assoc_args['post'];
 		}
-		if ( isset( $assoc_args['user'] ) ) {
-			$query['user_id'] = (int) $assoc_args['user'];
+		if ( isset( $assoc_args['user_id'] ) ) {
+			$query['user_id'] = (int) $assoc_args['user_id'];
 		}
 
 		$rows = array();

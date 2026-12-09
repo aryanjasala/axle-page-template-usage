@@ -98,7 +98,7 @@ wp axle-page-template-usage plan-update twentytwentyfive templates/landing.php d
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="A page whose template no longer exists"><br><sub>A page whose template no longer exists</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Appearance > Axle Page Template Usage"><br><sub>Appearance > Axle Page Template Usage</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Appearance > Template Usage: every template and how many pages use it"><br><sub>Appearance > Template Usage: every template and how many pages use it</sub></td>
   </tr>
 </table>
 
