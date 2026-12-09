@@ -20,6 +20,7 @@ final class Health implements Service {
 
 	public const TEST        = 'axle_page_template_usage_missing';
 	public const TEST_UPDATE = 'axle_page_template_usage_update';
+	public const TEST_PARTS  = 'axle_page_template_usage_parts';
 
 	/**
 	 * Finder of missing templates.
@@ -36,14 +37,23 @@ final class Health implements Service {
 	private ?UpdateCheck $updates;
 
 	/**
+	 * Template part usage.
+	 *
+	 * @var TemplateParts|null
+	 */
+	private ?TemplateParts $parts;
+
+	/**
 	 * Sets up the tests.
 	 *
-	 * @param Missing          $missing Finder of missing templates.
-	 * @param UpdateCheck|null $updates Check of waiting theme updates.
+	 * @param Missing            $missing Finder of missing templates.
+	 * @param UpdateCheck|null   $updates Check of waiting theme updates.
+	 * @param TemplateParts|null $parts   Template part usage.
 	 */
-	public function __construct( Missing $missing, ?UpdateCheck $updates = null ) {
+	public function __construct( Missing $missing, ?UpdateCheck $updates = null, ?TemplateParts $parts = null ) {
 		$this->missing = $missing;
 		$this->updates = $updates;
+		$this->parts   = $parts;
 	}
 
 	/**
@@ -73,6 +83,13 @@ final class Health implements Service {
 			$tests['direct'][ self::TEST_UPDATE ] = array(
 				'label' => __( 'A theme update keeps the templates pages use', 'axle-page-template-usage' ),
 				'test'  => array( $this, 'run_update' ),
+			);
+		}
+
+		if ( $this->parts && TemplateParts::supported() ) {
+			$tests['direct'][ self::TEST_PARTS ] = array(
+				'label' => __( 'Templates show only template parts the theme has', 'axle-page-template-usage' ),
+				'test'  => array( $this, 'run_parts' ),
 			);
 		}
 
@@ -126,6 +143,62 @@ final class Health implements Service {
 		 * @param array<int, array>      $rows   Missing templates the current user may see.
 		 */
 		return (array) apply_filters( 'axle_page_template_usage_health_result', $result, $rows );
+	}
+
+	/**
+	 * Runs the test for templates that point at a template part the theme does not have.
+	 *
+	 * Such a part renders nothing, and visitors get no warning: a header or footer just goes.
+	 * Counts cover the post types the person looking may edit.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function run_parts(): array {
+		$result = array(
+			'label'       => __( 'Templates show only template parts the theme has', 'axle-page-template-usage' ),
+			'status'      => 'good',
+			'badge'       => array(
+				'label' => __( 'Templates', 'axle-page-template-usage' ),
+				'color' => 'blue',
+			),
+			'description' => '<p>' . esc_html__( 'Every template part that the theme\'s templates show exists, so no page loses its header, footer or another part.', 'axle-page-template-usage' ) . '</p>',
+			'actions'     => '',
+			'test'        => self::TEST_PARTS,
+		);
+
+		$missing = array();
+		$total   = 0;
+		foreach ( $this->parts ? $this->parts->usage() : array() as $row ) {
+			if ( ! $row['exists'] && $row['total'] ) {
+				$missing[] = (string) $row['slug'];
+				$total    += (int) $row['total'];
+			}
+		}
+
+		if ( $total ) {
+			$result['status'] = 'recommended';
+			$result['label']  = sprintf(
+				/* translators: %s: number of items. */
+				_n( '%s item shows nothing where a template part should be', '%s items show nothing where a template part should be', $total, 'axle-page-template-usage' ),
+				number_format_i18n( $total )
+			);
+			$result['description'] = '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: template part names, separated by commas. */
+					__( 'Their templates point at template parts the theme does not have, so that part of the page is empty and visitors see no warning. Missing: %s.', 'axle-page-template-usage' ),
+					implode( ', ', array_slice( $missing, 0, 5 ) )
+				)
+			) . '</p>';
+			$result['actions'] = sprintf( '<p><a href="%s">%s</a></p>', esc_url( ReportPage::url() . '#aptu-parts-title' ), esc_html__( 'See the template parts', 'axle-page-template-usage' ) );
+		}
+
+		/**
+		 * Filters the Site Health result for template parts the theme does not have.
+		 *
+		 * @param array<string, mixed> $result  Site Health result.
+		 * @param string[]             $missing Slugs of the missing parts that items show.
+		 */
+		return (array) apply_filters( 'axle_page_template_usage_parts_health_result', $result, $missing );
 	}
 
 	/**

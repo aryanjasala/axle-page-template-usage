@@ -238,3 +238,29 @@
 .aptu-update-check .axle-scroll {
 	position: relative;
 }
+
+/* Template parts card on the Templates tab. A list-table, so it folds to its first column below 783 px. */
+.aptu-parts > .description {
+	max-width: 60em;
+	margin-block: 0 12px;
+}
+
+.aptu-parts-table .aptu-slug {
+	margin-inline-start: 6px;
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+.aptu-parts-table .axle-badge {
+	margin-inline-start: 6px;
+}
+
+@media screen and (min-width: 783px) {
+	.aptu-parts-table .column-primary {
+		width: 30%;
+	}
+
+	.aptu-parts-table td:nth-child(2) {
+		width: 12%;
+	}
+}

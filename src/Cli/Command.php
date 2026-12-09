@@ -10,6 +10,7 @@ namespace AryanX\Axle\PageTemplateUsage\Cli;
 use AryanX\Axle\PageTemplateUsage\History;
 use AryanX\Axle\PageTemplateUsage\Missing;
 use AryanX\Axle\PageTemplateUsage\Preview;
+use AryanX\Axle\PageTemplateUsage\TemplateParts;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
 use AryanX\Axle\PageTemplateUsage\UpdateCheck;
@@ -64,22 +65,31 @@ final class Command {
 	private UpdateCheck $updates;
 
 	/**
+	 * Template part usage.
+	 *
+	 * @var TemplateParts
+	 */
+	private TemplateParts $parts;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Templates        $templates   Template data.
-	 * @param ThemeCheck       $theme_check Theme check.
-	 * @param History          $history     Template history.
-	 * @param Missing|null     $missing     Finder of missing templates.
-	 * @param Preview|null     $preview     Front end preview.
-	 * @param UpdateCheck|null $updates     Theme update check.
+	 * @param Templates          $templates   Template data.
+	 * @param ThemeCheck         $theme_check Theme check.
+	 * @param History            $history     Template history.
+	 * @param Missing|null       $missing     Finder of missing templates.
+	 * @param Preview|null       $preview     Front end preview.
+	 * @param UpdateCheck|null   $updates     Theme update check.
+	 * @param TemplateParts|null $parts       Template part usage.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
 		$this->missing     = $missing ?? new Missing( $templates );
 		$this->preview     = $preview ?? new Preview( $templates );
 		$this->updates     = $updates ?? new UpdateCheck( $templates, $theme_check );
+		$this->parts       = $parts ?? new TemplateParts( $templates );
 	}
 
 	/**
@@ -242,6 +252,64 @@ final class Command {
 		}
 
 		\WP_CLI::success( 'on' === $args[0] ? 'You get an email when a template goes missing.' : 'No email is sent.' );
+	}
+
+	/**
+	 * Lists every template part of the active block theme, and the items that show it.
+	 *
+	 * An item shows a part when the template it is shown with has the part,
+	 * directly, inside another part or in a pattern. Parts that templates point
+	 * at but the theme does not have render nothing: they are listed with
+	 * exists=no, and the command exits with code 1 when any item shows one,
+	 * so a deploy pipeline can fail on it. Counts cover every item, as WP-CLI
+	 * has no user.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage parts
+	 *     wp axle-page-template-usage parts --format=json
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function parts( array $args, array $assoc_args ): void {
+		unset( $args );
+		if ( ! TemplateParts::supported() ) {
+			\WP_CLI::error( 'The active theme is not a block theme, so it has no template parts to look at.' );
+		}
+
+		$rows   = array();
+		$broken = false;
+		foreach ( $this->parts->usage() as $key => $row ) {
+			$items = array();
+			foreach ( $row['items'] as $post_type => $count ) {
+				$items[] = $post_type . ':' . $count;
+			}
+			$rows[] = array(
+				'part'      => (string) $key,
+				'title'     => $row['title'],
+				'area'      => $row['area'],
+				'exists'    => $row['exists'] ? 'yes' : 'no',
+				'total'     => $row['total'],
+				'items'     => implode( ', ', $items ),
+				'templates' => implode( ', ', $row['templates'] ),
+			);
+			$broken = $broken || ( ! $row['exists'] && $row['total'] );
+		}
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'part', 'title', 'area', 'exists', 'total', 'items', 'templates' ) );
+
+		if ( $broken ) {
+			\WP_CLI::halt( 1 );
+		}
 	}
 
 	/**

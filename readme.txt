@@ -28,6 +28,8 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 
 **Catch templates that went missing.** A theme update or a deploy can drop a template that pages still use. WordPress keeps the old value and quietly shows the default layout. The plugin compares the theme's templates with your pages after a theme update, after a theme switch and once a day, so Git and SFTP deploys are caught too. It adds a notice on Appearance > Template Usage for people who can act, a Site Health test, and an optional email (off by default) with the template names and page counts. The **Missing** tab lists each missing template with its pages and the closest template the theme still has: the same file name in another folder, the same template name, or the default. Preview the move, then move the pages. The move goes through the history, so it has an Undo. Nothing is changed by itself.
 
+**Which pages show this header.** With a block theme, the Templates tab lists every template part (the header, the footer and the rest) with the pages and posts that show it, worked out from the theme's templates, the ones saved in the Site Editor, the parts inside other parts and the patterns they use. Click a count to see those pages. In the Site Editor, a **Where it shows** panel says the same next to the part you are about to change. A template that points at a part the theme does not have shows nothing in its place, and visitors get no warning: those parts are marked **Missing**, and Site Health reports them.
+
 **Preview with another template.** Use "Preview with..." in a page row to open the page's front end with a different template before you change anything. The preview is only for you, nothing is saved, search engines are told to ignore it, and a bar at the bottom, in the colours of the admin bar, has a **Try** select to look at the next template without going back, plus "Use this template" and "Close". It works for classic and block templates, and only for pages you can edit.
 
 **Template history.** Every change of a page template is recorded: which page, the old and new template, who made the change, when, and where it came from (the editor, Quick Edit, the Move button, a theme switch or WP-CLI). The **History** tab filters by page, source, user, template and date, and a "Template history" link sits in the row actions on the Pages list. Undo a single change while the page still has the template that change set, or undo a whole batch (one Move click or one theme switch) after a confirm step.
@@ -50,6 +52,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 * `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead. In a deploy, `wp theme activate <theme>` then `wp axle-page-template-usage apply-mapping`: the plan runs once, as one batch, on the first command after the switch, and `apply-mapping` reports it.
 * `wp axle-page-template-usage check-update` lists what the waiting update of the active theme would take away, and exits with code 1 when any page would lose its template. `plan-update <theme> <from> <to>` saves what to use instead, and `apply-update-plan` runs a plan whose update is installed.
 * `wp axle-page-template-usage history` lists recorded changes, `undo <id>` and `undo-batch <batch>` undo them.
+* `wp axle-page-template-usage parts` lists every template part of a block theme with the items that show it, and exits with code 1 when items show a part the theme does not have.
 
 = Privacy =
 
@@ -115,6 +118,10 @@ No. The package is saved to a temporary file and only read: the first lines of i
 
 The check compares what the installed theme and the updated package offer, both read from files. Templates added by a plugin are on neither side, so an update never takes them away and they are never reported.
 
+= How does it know which pages show a template part? =
+
+It follows WordPress's own template hierarchy without loading any page: the posts page, the front page and the privacy policy page first, then the template chosen for the page, then templates made for its slug or ID, then the general page or single template, then `singular` and `index`. Templates edited in the Site Editor count over the theme's files. Pages are counted with one query per post type, so it stays fast on big sites. A plugin that changes the hierarchy while a page loads is not seen.
+
 = Does it work on posts? =
 
 Yes, if your theme offers templates for posts. The column only appears on post types that have templates, or that have posts pointing at a template.
@@ -128,6 +135,8 @@ Yes, if your theme offers templates for posts. The column only appears on post t
 5. The History tab, with Undo for one change or a whole batch.
 6. The preview bar on the front end, with a select to try the next template.
 7. Which pages lose their template under a theme update, on the Check a theme tab.
+8. Template parts and the pages and posts that show each one, with a part the theme no longer has.
+9. The "Where it shows" panel next to a template part in the Site Editor.
 
 == Changelog ==
 

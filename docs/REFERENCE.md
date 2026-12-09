@@ -75,6 +75,20 @@ wp axle-page-template-usage undo-batch <batch>
 
 `history` lists recorded changes, newest first, and whether each can still be undone. `--user_id` lists the changes of one user, 0 for WP-CLI and other system changes. Up to 3.3.0 this was `--user`, which WP-CLI keeps for itself, so the filter never reached the command. `undo` undoes one change if the page still has the template it set. `undo-batch` undoes a whole batch (one move, one theme switch), skipping pages that changed since. WP-CLI has no user, so no edit checks and no limit.
 
+```sh
+wp axle-page-template-usage parts [--format=<format>]
+```
+
+Lists every template part of the active block theme: key, title, area, whether the theme has it (`exists`), the number of items that show it (`total`, every item, as WP-CLI has no user), the counts per post type (`items`, such as `page:12, post:40`) and the templates that show it. An item shows a part when the template it is shown with has the part, directly, inside another part, in a pattern or in a synced pattern. A part block that points at a part the theme does not have, or at another theme, renders nothing: it is listed with `exists` = `no`, and the command exits with code 1 when any item shows one.
+
+## Template part usage
+
+An item's template is worked out the way core's template loader picks it, without loading the page: the posts page (`home`, else `index`), the front page (`front-page`) and the privacy policy page (`privacy-policy`) first, then the item's own template, then `page-{slug}` and `page-{id}` for pages or `single-{type}-{slug}` for other post types, then `page` or `single-{type}` and `single`, then `singular` and `index`. Templates saved in the Site Editor replace the theme's files, as `get_block_templates()` returns them. Runtime filters on the template hierarchy (`page_template_hierarchy` and the like) are not applied.
+
+Items are counted with one grouped query per post type, plus one small query for the items a slug or ID template picks out. Counts cover the post types the person can edit, and the items they could see in the list, like every other count of the plugin.
+
+`GET /wp-json/axle-page-template-usage/v1/template-part-usage?id=<theme//slug>` answers the Site Editor's "Where it shows" panel: `key`, `title`, `exists`, `total`, `items` (post type, count, text, list URL) and `templates` (slug, title). It needs the Axle Page Template Usage capability. Lists narrow to the items that show a part with `edit.php?post_type=<type>&axle_ptu_part=<slug>`.
+
 ## Hooks
 
 | Hook | Type | Use |
@@ -97,6 +111,10 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_preview_message` | filter | `( string $message, int $post_id, string $template )`. The sentence on the preview bar |
 | `axle_page_template_usage_preview_started` | action | `( int $post_id, string $template )`. Fires when a page is shown with another template as a preview |
 | `axle_page_template_usage_preview_applied` | action | `( int $post_id, string $template, string $previous )`. Fires after "Use this template" saved it |
+| `axle_page_template_usage_part_post_types` | filter | `( string[] $post_types )`. Post types whose items are counted for template part usage. Default every public post type but attachments, then only the ones the person can edit |
+| `axle_page_template_usage_part_usage` | filter | `( array $usage )`. Where every part shows: part key => key, slug, title, area, exists, templates, items (post type => count), total |
+| `axle_page_template_usage_part_slug_items` | filter | `( int $limit, string $post_type )`. Most items a template made for one slug (such as `page-about`) picks out per post type. Default 500 |
+| `axle_page_template_usage_parts_health_result` | filter | `( array $result, string[] $missing )`. The Site Health result for templates that show a part the theme does not have |
 | `axle_page_template_usage_post_types` | filter | `( string[] $post_types )`. Post types to look at. Types without templates are left out on their own |
 | `axle_page_template_usage_sortable` | filter | `( bool $sortable, string $post_type )`. Return `false` to turn off sorting by template, which reads each item's template from postmeta and is slow on very large sites |
 | `axle_page_template_usage_capability` | filter | `( string $capability )`. Who may open Appearance > Template Usage. Default `edit_pages` |

@@ -10,6 +10,7 @@ namespace AryanX\Axle\PageTemplateUsage;
 use AryanX\Axle\PageTemplateUsage\Admin\HistoryTab;
 use AryanX\Axle\PageTemplateUsage\Admin\ListColumn;
 use AryanX\Axle\PageTemplateUsage\Admin\MissingTab;
+use AryanX\Axle\PageTemplateUsage\Admin\PartsCard;
 use AryanX\Axle\PageTemplateUsage\Admin\PreviewTab;
 use AryanX\Axle\PageTemplateUsage\Admin\ReportPage;
 use AryanX\Axle\PageTemplateUsage\Admin\ThemeCheckTab;
@@ -71,6 +72,13 @@ final class Plugin {
 	 * @var Preview
 	 */
 	private Preview $preview;
+
+	/**
+	 * Template part usage.
+	 *
+	 * @var TemplateParts
+	 */
+	private TemplateParts $parts;
 
 	/**
 	 * Services that hook into WordPress.
@@ -144,6 +152,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Template part usage.
+	 *
+	 * @return TemplateParts
+	 */
+	public function template_parts(): TemplateParts {
+		return $this->parts;
+	}
+
+	/**
 	 * Builds the services.
 	 */
 	private function __construct() {
@@ -158,6 +175,8 @@ final class Plugin {
 		$this->preview   = new Preview( $this->templates );
 		$missing_tab     = new MissingTab( $this->templates, $this->missing, $this->preview );
 		$preview_tab     = new PreviewTab( $this->templates, $this->preview );
+		$this->parts     = new TemplateParts( $this->templates );
+		$parts_card      = new PartsCard( $this->parts );
 		$this->services  = array(
 			$this->history,
 			$this->templates,
@@ -168,11 +187,13 @@ final class Plugin {
 			new ListColumn( $this->templates ),
 			$this->missing,
 			$this->preview,
-			new Health( $this->missing, $this->updates ),
-			new ReportPage( $this->templates, $theme_tab, $history_tab, $missing_tab, $preview_tab ),
+			new Health( $this->missing, $this->updates, $this->parts ),
+			new ReportPage( $this->templates, $theme_tab, $history_tab, $missing_tab, $preview_tab, $parts_card ),
 			$theme_tab,
 			$history_tab,
 			$missing_tab,
+			$this->parts,
+			$parts_card,
 			new Abilities( $this->templates, $this->theme, $this->missing, $this->preview ),
 		);
 	}
@@ -195,7 +216,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates ) );
+			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts ) );
 		}
 	}
 }
