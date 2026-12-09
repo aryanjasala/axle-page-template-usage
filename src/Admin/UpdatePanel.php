@@ -7,19 +7,19 @@
 
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
 use AryanX\Axle\PageTemplateUsage\UpdateCheck;
-use const AryanX\Axle\PageTemplateUsage\PLUGIN_FILE;
-use const AryanX\Axle\PageTemplateUsage\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Prints the panel on Appearance > Themes and Dashboard > Updates (and on the
- * Check a theme tab), and handles its three buttons: check the update, plan
- * what happens to the pages, and cancel the plan.
+ * Prints the panel on the Check a theme tab of Appearance > Template Usage,
+ * links to it from the theme details on Appearance > Themes, and handles its
+ * three buttons: check the update, plan what happens to the pages, and cancel
+ * the plan.
  */
 final class UpdatePanel implements Service {
 
@@ -63,11 +63,9 @@ final class UpdatePanel implements Service {
 	}
 
 	/**
-	 * Hooks in the notice, the styles, the buttons and the link in the theme details.
+	 * Hooks in the buttons and the link in the theme details.
 	 */
 	public function register(): void {
-		add_action( 'admin_notices', array( $this, 'render_notice' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::ACTION_CHECK, array( $this, 'handle_check' ) );
 		add_action( 'admin_post_' . self::ACTION_PLAN, array( $this, 'handle_plan' ) );
 		add_action( 'admin_post_' . self::ACTION_CANCEL, array( $this, 'handle_cancel' ) );
@@ -75,44 +73,7 @@ final class UpdatePanel implements Service {
 	}
 
 	/**
-	 * Screens that show the panel.
-	 *
-	 * @return string[] Screen IDs.
-	 */
-	private function screens(): array {
-		/**
-		 * Filters the admin screens that show "Which pages lose their template?" under a theme update.
-		 *
-		 * @param string[] $screen_ids Default the Themes screen and Dashboard > Updates.
-		 */
-		return array_map( 'strval', (array) apply_filters( 'axle_page_template_usage_update_notice_screens', array( 'themes', 'update-core', 'themes-network', 'update-core-network' ) ) );
-	}
-
-	/**
-	 * Whether the current screen shows the panel.
-	 *
-	 * @return bool
-	 */
-	private function on_screen(): bool {
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-
-		return $screen && in_array( $screen->id, $this->screens(), true ) && UpdateCheck::can_check();
-	}
-
-	/**
-	 * Loads the styles on the screens that show the panel.
-	 */
-	public function enqueue(): void {
-		if ( ! $this->on_screen() || ! $this->updates->pending_updates() ) {
-			return;
-		}
-
-		AxleUi::enqueue();
-		wp_enqueue_style( 'axle-page-template-usage', plugins_url( 'assets/admin.css', PLUGIN_FILE ), array( AxleUi::HANDLE ), VERSION );
-	}
-
-	/**
-	 * Adds a link under the update notice of a theme on Appearance > Themes.
+	 * Adds a link to the check under the update notice of a theme, in the theme details on Appearance > Themes.
 	 *
 	 * @param mixed $themes Themes as the Themes screen gets them.
 	 * @return mixed
@@ -138,21 +99,6 @@ final class UpdatePanel implements Service {
 	}
 
 	/**
-	 * Prints the panel as a notice on the Themes and Updates screens.
-	 */
-	public function render_notice(): void {
-		if ( ! $this->on_screen() ) {
-			return;
-		}
-
-		foreach ( $this->updates->pending_updates() as $update ) {
-			echo '<div class="notice notice-info axle-ui aptu-update-check" id="aptu-update-' . esc_attr( $update['stylesheet'] ) . '">';
-			$this->render_body( $update, false );
-			echo '</div>';
-		}
-	}
-
-	/**
 	 * Prints the panel inside the Check a theme tab.
 	 */
 	public function render_cards(): void {
@@ -162,7 +108,7 @@ final class UpdatePanel implements Service {
 
 		foreach ( $this->updates->pending_updates() as $update ) {
 			echo '<section class="axle-card aptu-update-check" id="aptu-update-' . esc_attr( $update['stylesheet'] ) . '" aria-labelledby="aptu-update-title-' . esc_attr( $update['stylesheet'] ) . '">';
-			$this->render_body( $update, true );
+			$this->render_body( $update );
 			echo '</section>';
 		}
 	}
@@ -170,17 +116,15 @@ final class UpdatePanel implements Service {
 	/**
 	 * Prints what is inside one panel.
 	 *
-	 * @param array{stylesheet: string, name: string, role: string, from: string, to: string, package: string} $update  The waiting update.
-	 * @param bool                                                                                             $in_tab Whether the panel sits in a card in the plugin's own screen.
+	 * @param array{stylesheet: string, name: string, role: string, from: string, to: string, package: string} $update The waiting update.
 	 */
-	private function render_body( array $update, bool $in_tab ): void {
+	private function render_body( array $update ): void {
 		$sheet  = $update['stylesheet'];
 		$report = $this->updates->report( $sheet );
 		$plan   = $this->updates->get_plan( $sheet );
 
 		printf(
-			'<h2 class="%1$s" id="aptu-update-title-%2$s">%3$s</h2>',
-			$in_tab ? 'axle-card__title' : 'aptu-update-check__title',
+			'<h2 class="axle-card__title" id="aptu-update-title-%1$s">%2$s</h2>',
 			esc_attr( $sheet ),
 			esc_html__( 'Which pages lose their template?', 'axle-page-template-usage' )
 		);
@@ -199,7 +143,7 @@ final class UpdatePanel implements Service {
 		) . '</p>';
 
 		if ( ! $report ) {
-			echo '<p>' . esc_html__( 'Find out before you update. The update package is downloaded to a temporary folder and only its template names are read. Nothing is installed, and no code from the theme runs.', 'axle-page-template-usage' ) . '</p>';
+			echo '<p>' . esc_html__( 'Find out before you update. The update package is downloaded to a temporary file and only its template names are read. Nothing is installed, and no code from the theme runs.', 'axle-page-template-usage' ) . '</p>';
 			$this->render_check_form( $sheet, __( 'Check the update', 'axle-page-template-usage' ), true );
 			return;
 		}
@@ -225,7 +169,7 @@ final class UpdatePanel implements Service {
 
 		printf(
 			'<p><span class="axle-badge axle-badge--%1$s">%2$s</span> %3$s</p>',
-			$report['total'] ? 'warning' : 'good',
+			esc_attr( $report['total'] ? 'warning' : 'good' ),
 			esc_html( $report['total'] ? __( 'Some pages are affected', 'axle-page-template-usage' ) : __( 'Nothing is lost', 'axle-page-template-usage' ) ),
 			esc_html( $summary )
 		);
@@ -239,10 +183,13 @@ final class UpdatePanel implements Service {
 		}
 
 		echo '<p class="aptu-update-check__checked">';
-		printf(
-			/* translators: %s: when the update was checked, such as "5 minutes ago". */
-			esc_html__( 'Checked %s.', 'axle-page-template-usage' ),
-			AxleUi::relative_time( (int) $report['theme']['time'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+		echo wp_kses(
+			sprintf(
+				/* translators: %s: when the update was checked, such as "5 minutes ago". */
+				esc_html__( 'Checked %s.', 'axle-page-template-usage' ),
+				AxleUi::relative_time( (int) $report['theme']['time'] )
+			),
+			Display::allowed_html()
 		);
 		echo '</p>';
 		$this->render_check_form( $sheet, __( 'Check again', 'axle-page-template-usage' ), false );
@@ -261,7 +208,7 @@ final class UpdatePanel implements Service {
 			<?php wp_nonce_field( self::ACTION_CHECK . $stylesheet ); ?>
 			<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_CHECK ); ?>">
 			<input type="hidden" name="theme" value="<?php echo esc_attr( $stylesheet ); ?>">
-			<button type="submit" class="button<?php echo $primary ? ' button-primary' : ''; ?>"><?php echo esc_html( $label ); ?></button>
+			<button type="submit" class="<?php echo esc_attr( $primary ? 'button button-primary' : 'button' ); ?>"><?php echo esc_html( $label ); ?></button>
 		</form>
 		<?php
 	}
@@ -378,10 +325,13 @@ final class UpdatePanel implements Service {
 		<div class="notice notice-info inline aptu-update-plan">
 			<p>
 				<?php
-				printf(
-					/* translators: %s: when the plan was saved, such as "5 minutes ago". */
-					esc_html__( 'A plan is saved, %s. It runs right after the update is installed, and the move can be undone from the History tab.', 'axle-page-template-usage' ),
-					AxleUi::relative_time( (int) $plan['time'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+				echo wp_kses(
+					sprintf(
+						/* translators: %s: when the plan was saved, such as "5 minutes ago". */
+						esc_html__( 'A plan is saved, %s. It runs right after the update is installed, and the move can be undone from the History tab.', 'axle-page-template-usage' ),
+						AxleUi::relative_time( (int) $plan['time'] )
+					),
+					Display::allowed_html()
 				);
 				?>
 			</p>
@@ -412,15 +362,14 @@ final class UpdatePanel implements Service {
 		$key   = 'axle_ptu_flash_' . get_current_user_id();
 		$flash = get_transient( $key );
 		// Only after our own redirect, so a screen that is not the answer to a button never eats the message.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! isset( $_GET[ self::FLASH_FLAG ] ) || ! is_array( $flash ) || 2 !== count( $flash ) ) {
+		if ( ! Request::has( self::FLASH_FLAG ) || ! is_array( $flash ) || 2 !== count( $flash ) ) {
 			return;
 		}
 
 		delete_transient( $key );
 		printf(
-			'<div class="notice notice-%1$s inline aptu-live" role="status"><p>%2$s</p></div>',
-			'error' === $flash[0] ? 'error' : 'success',
+			'<div class="notice notice-%1$s inline is-dismissible aptu-live" role="status"><p>%2$s</p></div>',
+			esc_attr( 'error' === $flash[0] ? 'error' : 'success' ),
 			esc_html( (string) $flash[1] )
 		);
 	}
@@ -474,7 +423,7 @@ final class UpdatePanel implements Service {
 		check_admin_referer( self::ACTION_PLAN . $stylesheet );
 		$this->authorize();
 
-		$raw = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? map_deep( wp_unslash( $_POST['map'] ), 'sanitize_text_field' ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep.
+		$raw = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? map_deep( wp_unslash( $_POST['map'] ), 'sanitize_text_field' ) : array();
 		// A plan only covers the post types this user can edit.
 		$raw    = array_intersect_key( (array) $raw, array_flip( ReportPage::accessible_types() ) );
 		$result = $this->updates->save_plan( $stylesheet, $raw );

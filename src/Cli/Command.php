@@ -557,7 +557,7 @@ final class Command {
 	 * : Only this post.
 	 *
 	 * [--source=<source>]
-	 * : editor, quick_edit, bulk_move, theme_switch, cli, ability, preview, undo or other.
+	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
 	 *
 	 * [--user=<id>]
 	 * : Only changes by this user ID. 0 for WP-CLI and other system changes.

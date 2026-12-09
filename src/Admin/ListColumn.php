@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
 use AryanX\Axle\PageTemplateUsage\Preview;
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use const AryanX\Axle\PageTemplateUsage\PLUGIN_FILE;
@@ -46,7 +47,8 @@ final class ListColumn implements Service {
 	 */
 	public function register(): void {
 		add_action( 'current_screen', array( $this, 'setup_screen' ) );
-		add_action( 'admin_init', array( $this, 'setup_quick_edit' ) );
+		// Before core's own handler (priority 1), which renders the row again after saving.
+		add_action( 'wp_ajax_inline-save', array( $this, 'setup_quick_edit' ), 0 );
 	}
 
 	/**
@@ -69,7 +71,6 @@ final class ListColumn implements Service {
 		add_action( 'restrict_manage_posts', array( $this, 'render_filter' ) );
 		add_action( 'pre_get_posts', array( $this, 'filter_query' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
-		add_action( 'admin_notices', array( $this, 'missing_notice' ) );
 		add_filter( 'page_row_actions', array( $this, 'add_history_action' ), 10, 2 );
 		add_filter( 'post_row_actions', array( $this, 'add_history_action' ), 10, 2 );
 	}
@@ -108,64 +109,19 @@ final class ListColumn implements Service {
 	}
 
 	/**
-	 * Warns above the list when items use a template the theme no longer has.
-	 */
-	public function missing_notice(): void {
-		$screen = get_current_screen();
-		if ( ! $screen || 'edit' !== $screen->base || Templates::MISSING === $this->requested_template() ) {
-			return;
-		}
-
-		$post_type = get_post_type_object( (string) $screen->post_type );
-		$missing   = array_sum( $this->templates->get_missing_counts( (string) $screen->post_type ) );
-
-		/**
-		 * Filters whether the list screen warns about items on missing templates.
-		 *
-		 * @param bool   $show      Default true when any item is on a missing template.
-		 * @param string $post_type Post type of the list.
-		 * @param int    $missing   Items on missing templates.
-		 */
-		if ( ! $post_type || ! $missing || ! apply_filters( 'axle_page_template_usage_show_missing_notice', true, $post_type->name, $missing ) ) {
-			return;
-		}
-
-		if ( 'page' === $post_type->name ) {
-			/* translators: %s: number of pages. */
-			$message = _n( '%s page uses a template the theme no longer has, so it shows the default template.', '%s pages use a template the theme no longer has, so they show the default template.', $missing, 'axle-page-template-usage' );
-		} elseif ( 'post' === $post_type->name ) {
-			/* translators: %s: number of posts. */
-			$message = _n( '%s post uses a template the theme no longer has, so it shows the default template.', '%s posts use a template the theme no longer has, so they show the default template.', $missing, 'axle-page-template-usage' );
-		} else {
-			/* translators: %s: number of items. */
-			$message = _n( '%s item uses a template the theme no longer has, so it shows the default template.', '%s items use a template the theme no longer has, so they show the default template.', $missing, 'axle-page-template-usage' );
-		}
-
-		printf(
-			'<div class="notice notice-warning aptu-missing-notice"><p>%s <a href="%s">%s</a> &middot; <a href="%s">%s</a></p></div>',
-			esc_html( sprintf( $message, number_format_i18n( $missing ) ) ),
-			esc_url( $this->filter_url( $post_type->name, Templates::MISSING ) ),
-			esc_html__( 'Show them', 'axle-page-template-usage' ),
-			esc_url( MissingTab::url() ),
-			esc_html__( 'Review and move them', 'axle-page-template-usage' )
-		);
-	}
-
-	/**
 	 * Adds the column to the row that Quick Edit re-renders after saving.
 	 *
 	 * The inline-save ajax request builds the list table without firing
-	 * `current_screen`, so the screen is taken from the request instead.
+	 * `current_screen`, so the screen is taken from the request instead. Core
+	 * checks the same nonce and the right to edit the post right after this, and
+	 * this only decides whether the row gets the column.
 	 */
 	public function setup_quick_edit(): void {
-		// Core verifies the inline-save nonce. This only decides whether to render a column.
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( ! wp_doing_ajax() || ! isset( $_POST['action'], $_POST['screen'] ) || 'inline-save' !== $_POST['action'] ) {
+		if ( false === check_ajax_referer( 'inlineeditnonce', '_inline_edit', false ) || ! isset( $_POST['screen'] ) ) {
 			return;
 		}
 
 		$this->setup_screen( \WP_Screen::get( sanitize_key( wp_unslash( $_POST['screen'] ) ) ) );
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	/**
@@ -371,7 +327,6 @@ final class ListColumn implements Service {
 	 */
 	private function requested_template(): string {
 		// Read-only list filter, like core's own list table filters.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		return isset( $_GET[ self::QUERY_VAR ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::QUERY_VAR ] ) ) : '';
+		return Request::text( self::QUERY_VAR );
 	}
 }

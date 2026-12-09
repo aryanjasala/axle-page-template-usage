@@ -25,6 +25,7 @@ final class History implements Service {
 	public const OPTION_DB  = 'axle_page_template_usage_db_version';
 	public const CRON       = 'axle_page_template_usage_purge';
 
+	// `ability` stays for changes recorded by versions that had an ability to move items.
 	public const SOURCES = array( 'editor', 'quick_edit', 'bulk_move', 'theme_switch', 'theme_update', 'cli', 'ability', 'preview', 'undo', 'other' );
 
 	private const DEFAULT_CAP       = 10000;
@@ -101,11 +102,10 @@ final class History implements Service {
 	public static function install(): void {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		$table   = self::table();
 		$collate = $wpdb->get_charset_collate();
 
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta(
 			"CREATE TABLE {$table} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -263,9 +263,8 @@ final class History implements Service {
 			return 'cli';
 		}
 
-		// Only reads which request this is, nothing is saved from it.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'inline-save' === $_POST['action'] ) {
+		// Core's Quick Edit handler is running: it saves the template inside this action.
+		if ( wp_doing_ajax() && doing_action( 'wp_ajax_inline-save' ) ) {
 			return 'quick_edit';
 		}
 

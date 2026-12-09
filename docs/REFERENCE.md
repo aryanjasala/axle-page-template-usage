@@ -76,8 +76,7 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_alert_sent` | action | `( string[] $recipients, array $new )`. Fires after the email was sent |
 | `axle_page_template_usage_missing_suggestion` | filter | `( array $suggestion, string $post_type, string $slug, array $available )`. The template suggested for pages on a lost template, `template` and `reason`. A template the theme does not offer falls back to the default |
 | `axle_page_template_usage_suggestion_reasons` | filter | `( array $labels )`. The labels that say why a template is suggested |
-| `axle_page_template_usage_missing_notice_screens` | filter | `( string[] $screen_ids )`. Admin screens that show the missing template notice. Default the Dashboard, Themes and Plugins |
-| `axle_page_template_usage_missing_notice_message` | filter | `( string $message, array $rows, int $total )`. The sentence of that notice |
+| `axle_page_template_usage_missing_notice_message` | filter | `( string $message, array $rows, int $total )`. The sentence of the missing template notice on Appearance > Template Usage |
 | `axle_page_template_usage_move_preview_size` | filter | `( int $size )`. Example pages the Missing tab lists before a move. Default 10 |
 | `axle_page_template_usage_health_result` | filter | `( array $result, array $rows )`. The Site Health result for missing templates |
 | `axle_page_template_usage_can_preview` | filter | `( bool $allowed, WP_Post $post )`. Last word on whether the user may preview a page. The default needs access to the post type and the right to edit the page |
@@ -89,7 +88,6 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_sortable` | filter | `( bool $sortable, string $post_type )`. Return `false` to turn off sorting by template, which joins postmeta and is slow on very large sites |
 | `axle_page_template_usage_capability` | filter | `( string $capability )`. Who may open Appearance > Template Usage. Default `edit_pages` |
 | `axle_page_template_usage_move_limit` | filter | `( int $limit, string $post_type )`. Items one Move click handles. Default 500 |
-| `axle_page_template_usage_show_missing_notice` | filter | `( bool $show, string $post_type, int $missing )`. Whether the list screen warns about items on missing templates |
 | `axle_page_template_usage_before_reassign` | action | `( string $post_type, string $from, string $to, int $limit )`. Fires before items move, from the screen or WP-CLI |
 | `axle_page_template_usage_reassigned` | action | `( string $post_type, string $from, string $to, int[] $post_ids )`. Fires for every batch of items moved |
 | `axle_page_template_usage_update_check_capability` | filter | `( string $capability )`. Who may check a theme update and plan its moves. Needs the report and theme check capabilities too. Default `update_themes` |
@@ -99,7 +97,6 @@ wp axle-page-template-usage undo-batch <batch>
 | `axle_page_template_usage_update_check_lifetime` | filter | `( int $seconds )`. How long a check of an update is trusted. Default one day |
 | `axle_page_template_usage_update_checked` | action | `( array $result, string $stylesheet )`. Fires after an update was read. The result holds template names only |
 | `axle_page_template_usage_update_check_message` | filter | `( string $summary, string $stylesheet, array $report )`. The sentence that says what an update would do to the pages |
-| `axle_page_template_usage_update_notice_screens` | filter | `( string[] $screen_ids )`. Screens that show "Which pages lose their template?". Default `themes` and `update-core` |
 | `axle_page_template_usage_update_plan_saved` | action | `( string $stylesheet, array $map )`. Fires after the plan for an update was saved. An empty map means it was cleared |
 | `axle_page_template_usage_update_plan_lifetime` | filter | `( int $seconds )`. How long a plan waits for its update. Default 14 days |
 | `axle_page_template_usage_apply_on_update` | filter | `( bool $apply )`. Return `false` to keep a plan until `apply-update-plan` runs it |
@@ -131,17 +128,16 @@ The templates themselves come from core, so the core `theme_{$post_type}_templat
 
 ## Abilities
 
-On WordPress 6.9 and later, Axle Page Template Usage registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. Handy after a theme switch.
+On WordPress 6.9 and later, Axle Page Template Usage registers read-only [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. Handy after a theme switch.
+
+None of them changes anything. Moving items, undoing changes, saving plans and checking a theme update happen only in wp-admin, behind a nonce and a capability check, or with WP-CLI.
 
 | Ability | Does | Needs |
 | --- | --- | --- |
-| `axle-page-template-usage/get-report` | Read-only. Every template for `post_type` (default `page`) with how many items use it, and the number on missing templates | the Axle Page Template Usage capability |
-| `axle-page-template-usage/get-missing` | Read-only. Templates that items point at but the theme lacks, with the item count, since when, and the suggested replacement. Only covers post types the user can edit | the Axle Page Template Usage capability, and `edit_posts` on `post_type` when one is given |
-| `axle-page-template-usage/get-preview-url` | Read-only. A front end link that shows `post_id` with `template`, for the current user only, saving nothing | the right to edit that page, and access to its post type |
-| `axle-page-template-usage/reassign` | Moves items from `from` (a template, `default` or `missing`) to `to`, at most 500 per run, skipping items the user cannot edit. Returns `moved`, `skipped`, `remaining` and the `batch` ID of the move | the Axle Page Template Usage capability and `edit_posts` on the post type |
-| `axle-page-template-usage/check-theme` | Read-only. For an installed theme that is not active (`theme`), which items would lose their template, grouped by template with counts, and what a saved plan uses instead | the Axle Page Template Usage capability |
-| `axle-page-template-usage/check-theme-update` | Downloads the waiting update of the active theme (`theme`, or its parent) to a temporary file, reads its template names without running theme code, and lists the templates in use that it takes away, with counts for the post types the user can edit. Installs and moves nothing, keeps its answer in an option, so not read-only | the Axle Page Template Usage, theme check and `update_themes` capabilities |
-| `axle-page-template-usage/get-history` | Read-only. Recorded template changes, newest first, filtered by `post_id`, `source` or `batch`, with whether each can still be undone | the Axle Page Template Usage capability |
+| `axle-page-template-usage/get-report` | Every template for `post_type` (default `page`) with how many items use it, and the number on missing templates | the Axle Page Template Usage capability, and `edit_posts` on the post type |
+| `axle-page-template-usage/get-missing` | Templates that items point at but the theme lacks, with the item count, since when, and the suggested replacement. Only covers post types the user can edit | the Axle Page Template Usage capability, and `edit_posts` on `post_type` when one is given |
+| `axle-page-template-usage/get-preview-url` | A front end link that shows `post_id` with `template`, for the current user only, saving nothing | the right to edit that page, and access to its post type |
+| `axle-page-template-usage/check-theme` | For an installed theme that is not active (`theme`), which items would lose their template, grouped by template with counts, and what a saved plan uses instead. Only covers post types the user can edit | the Axle Page Template Usage and theme check capabilities, and `edit_posts` on `post_type` when one is given |
 
 ## PHP API
 

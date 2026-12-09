@@ -189,9 +189,13 @@ test.describe( 'Theme check and template history', () => {
 
 	test( 'activating the theme moves the pages as planned, shows a notice with Undo, and Undo puts them back', async ( { page } ) => {
 		wp( 'theme', 'activate', BLOCK );
+		// The notice stays on the plugin's own screen, not on the Themes screen.
 		await page.goto( '/wp-admin/themes.php?activated=true' );
+		await expect( page.locator( '.aptu-switch-notice' ) ).toHaveCount( 0 );
+		await page.goto( REPORT );
 
 		const notice = page.locator( '.aptu-switch-notice' );
+		await expect( notice ).toHaveClass( /is-dismissible/ );
 		await expect( notice ).toContainText( 'moved 2 items to templates of APTU Block' );
 		expect( metaOf( ids.a ) ).toBe( LANDING );
 		expect( metaOf( ids.b ) ).toBe( 'default' );
@@ -303,7 +307,7 @@ test.describe( 'Theme check and template history', () => {
 		[ ids.a, ids.b, ids.c ].forEach( ( id ) => setMeta( id, 'default' ) );
 	} );
 
-	test( 'abilities: an agent can check a theme and read the history', async ( { rest } ) => {
+	test( 'abilities: an agent can check a theme, and cannot move items or read the history', async ( { rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		setMeta( ids.a, NO_TITLE );
 		const path = ( name ) => `/wp-abilities/v1/abilities/axle-page-template-usage/${ name }/run`;
@@ -316,18 +320,12 @@ test.describe( 'Theme check and template history', () => {
 		const active = await rest( 'GET', `${ path( 'check-theme' ) }?input[theme]=${ original }` );
 		expect( active.body.code ).toBe( 'axle_page_template_usage_active_theme' );
 
-		const log = await rest( 'GET', `${ path( 'get-history' ) }?input[post_id]=${ ids.a }&input[limit]=5` );
-		expect( log.status ).toBe( 200 );
-		expect( log.body.entries[ 0 ] ).toMatchObject( { post_id: ids.a, to: NO_TITLE, undoable: true } );
-
-		// A move from an ability is recorded as one.
-		setMeta( ids.b, GONE );
-		const moved = await rest( 'POST', path( 'reassign' ), { input: { from: GONE, to: NO_TITLE } } );
-		expect( moved.body ).toMatchObject( { moved: 1 } );
-		const abilityLog = await rest( 'GET', `${ path( 'get-history' ) }?input[batch]=${ moved.body.batch }` );
-		expect( abilityLog.body.entries ).toHaveLength( 1 );
-		expect( abilityLog.body.entries[ 0 ] ).toMatchObject( { source: 'ability', post_id: ids.b } );
-		[ ids.a, ids.b ].forEach( ( id ) => setMeta( id, 'default' ) );
+		// Moving items and the history (who changed what) are not abilities: they stay in wp-admin and WP-CLI.
+		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=axle-page-template-usage' );
+		const names = listed.body.map( ( ability ) => ability.name );
+		expect( names ).not.toContain( 'axle-page-template-usage/reassign' );
+		expect( names ).not.toContain( 'axle-page-template-usage/get-history' );
+		[ ids.a ].forEach( ( id ) => setMeta( id, 'default' ) );
 	} );
 
 	test( 'the history stays within its cap, and privacy export, erase and policy text cover the user ID', async ( { page } ) => {

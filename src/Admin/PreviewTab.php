@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
 use AryanX\Axle\PageTemplateUsage\Preview;
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Templates;
 
 defined( 'ABSPATH' ) || exit;
@@ -65,8 +66,7 @@ final class PreviewTab {
 	 */
 	public static function requested_post(): int {
 		// Read-only choice of what to show. Previewing is checked per page.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		return isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		return Request::int( 'post' );
 	}
 
 	/**

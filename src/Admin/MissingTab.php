@@ -9,6 +9,7 @@ namespace AryanX\Axle\PageTemplateUsage\Admin;
 
 use AryanX\Axle\PageTemplateUsage\Missing;
 use AryanX\Axle\PageTemplateUsage\Preview;
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 
@@ -105,27 +106,22 @@ final class MissingTab implements Service {
 	}
 
 	/**
-	 * Warns on a few admin screens when pages use a template the theme lost.
+	 * Warns on Appearance > Template Usage when pages use a template the theme lost.
+	 *
+	 * Only on the plugin's own screen, and not on the Missing tab, which lists
+	 * them anyway. The close button and the Dismiss link both hide it until
+	 * something new goes missing.
 	 */
 	public function render_notice(): void {
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		$types  = ReportPage::accessible_types();
-		$state  = $this->missing->get_state();
-
-		// The scan keeps a record, so screens without a problem cost one option read.
-		if ( ! $screen || ! $types || empty( $state['missing'] ) ) {
+		if ( ! ReportPage::is_own_screen() || 'missing' === Request::key( 'tab' ) ) {
 			return;
 		}
 
-		/**
-		 * Filters the admin screens that show the missing template notice.
-		 *
-		 * The list screens of each post type have their own notice.
-		 *
-		 * @param string[] $screen_ids Screen IDs. Default: the Dashboard, Themes and Plugins.
-		 */
-		$screen_ids = (array) apply_filters( 'axle_page_template_usage_missing_notice_screens', array( 'dashboard', 'themes', 'plugins' ) );
-		if ( ! in_array( $screen->id, $screen_ids, true ) ) {
+		$types = ReportPage::accessible_types();
+		$state = $this->missing->get_state();
+
+		// The scan keeps a record, so a site without a problem costs one option read.
+		if ( ! $types || empty( $state['missing'] ) ) {
 			return;
 		}
 
@@ -161,12 +157,14 @@ final class MissingTab implements Service {
 		 */
 		$message = (string) apply_filters( 'axle_page_template_usage_missing_notice_message', $message, $rows, $total );
 
+		$dismiss = wp_nonce_url( admin_url( 'admin-post.php?action=' . self::ACTION_DISMISS ), self::ACTION_DISMISS );
+
 		printf(
-			'<div class="notice notice-warning aptu-missing-alert"><p>%1$s</p><p><a class="button" href="%2$s">%3$s</a> <a class="button-link" href="%4$s">%5$s</a></p></div>',
+			'<div class="notice notice-warning is-dismissible aptu-missing-alert" data-aptu-dismiss="%1$s"><p>%2$s</p><p><a class="button" href="%3$s">%4$s</a> <a class="button-link" href="%1$s">%5$s</a></p></div>',
+			esc_url( $dismiss ),
 			esc_html( $message ),
 			esc_url( self::url() ),
 			esc_html__( 'Review the missing templates', 'axle-page-template-usage' ),
-			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::ACTION_DISMISS ), self::ACTION_DISMISS ) ),
 			esc_html__( 'Dismiss until something new goes missing', 'axle-page-template-usage' )
 		);
 	}
@@ -189,7 +187,7 @@ final class MissingTab implements Service {
 				<?php
 				esc_html_e( 'Last checked:', 'axle-page-template-usage' );
 				echo ' ';
-				echo AxleUi::relative_time( (int) ( $state['checked'] ?? 0 ), __( 'not yet', 'axle-page-template-usage' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+				echo wp_kses( AxleUi::relative_time( (int) ( $state['checked'] ?? 0 ), __( 'not yet', 'axle-page-template-usage' ) ), Display::allowed_html() );
 				?>
 			</span>
 			<span class="axle-toolbar__end">
@@ -276,7 +274,7 @@ final class MissingTab implements Service {
 									<code class="aptu-slug"><?php echo esc_html( $item['slug'] ); ?></code>
 								</td>
 								<td class="num"><a href="<?php echo esc_url( $list->filter_url( $type, $item['slug'] ) ); ?>"><?php echo esc_html( number_format_i18n( $item['count'] ) ); ?></a></td>
-								<td><?php echo AxleUi::relative_time( (int) $item['since'], __( 'Not known', 'axle-page-template-usage' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi. ?></td>
+								<td><?php echo wp_kses( AxleUi::relative_time( (int) $item['since'], __( 'Not known', 'axle-page-template-usage' ) ), Display::allowed_html() ); ?></td>
 								<td>
 									<strong><?php echo esc_html( $item['suggestion']['name'] ); ?></strong><br>
 									<span class="axle-badge axle-badge--info"><?php echo esc_html( $item['suggestion']['reason_label'] ); ?></span>
@@ -285,15 +283,15 @@ final class MissingTab implements Service {
 									<form method="get" action="<?php echo esc_url( admin_url( 'themes.php' ) ); ?>" class="aptu-reassign">
 										<input type="hidden" name="page" value="<?php echo esc_attr( ReportPage::SLUG ); ?>">
 										<input type="hidden" name="tab" value="missing">
-										<input type="hidden" name="mv_type" value="<?php echo esc_attr( $type ); ?>">
-										<input type="hidden" name="mv_from" value="<?php echo esc_attr( $item['slug'] ); ?>">
+										<input type="hidden" name="aptu_mv_type" value="<?php echo esc_attr( $type ); ?>">
+										<input type="hidden" name="aptu_mv_from" value="<?php echo esc_attr( $item['slug'] ); ?>">
 										<label class="screen-reader-text" for="<?php echo esc_attr( $field_id ); ?>">
 											<?php
 											/* translators: %s: template file. */
 											echo esc_html( sprintf( __( 'New template for the pages on %s', 'axle-page-template-usage' ), $item['slug'] ) );
 											?>
 										</label>
-										<select name="mv_to" id="<?php echo esc_attr( $field_id ); ?>">
+										<select name="aptu_mv_to" id="<?php echo esc_attr( $field_id ); ?>">
 											<?php foreach ( $templates as $slug => $name ) : ?>
 												<option value="<?php echo esc_attr( (string) $slug ); ?>" <?php selected( (string) $slug, $item['suggestion']['template'] ); ?>><?php echo esc_html( $name ); ?></option>
 											<?php endforeach; ?>
@@ -318,14 +316,12 @@ final class MissingTab implements Service {
 	 */
 	private function requested_move( array $types ): ?array {
 		// Read-only choice of what to preview. The move itself is a nonce-checked form.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		if ( ! isset( $_GET['mv_type'], $_GET['mv_from'], $_GET['mv_to'] ) ) {
+		if ( ! Request::has( 'aptu_mv_type' ) || ! Request::has( 'aptu_mv_from' ) || ! Request::has( 'aptu_mv_to' ) ) {
 			return null;
 		}
-		$type = sanitize_key( wp_unslash( $_GET['mv_type'] ) );
-		$from = sanitize_text_field( wp_unslash( $_GET['mv_from'] ) );
-		$to   = sanitize_text_field( wp_unslash( $_GET['mv_to'] ) );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$type = Request::key( 'aptu_mv_type' );
+		$from = Request::text( 'aptu_mv_from' );
+		$to   = Request::text( 'aptu_mv_to' );
 
 		$known = $this->templates->get_missing_counts( $type );
 		if ( ! in_array( $type, $types, true ) || ! isset( $known[ $from ] ) || ( ! $this->templates->is_default( $to ) && null === $this->templates->get_name( $type, $to ) ) ) {
@@ -519,7 +515,7 @@ final class MissingTab implements Service {
 		}
 
 		$result = $this->missing->save_alert(
-			! empty( $_POST['enabled'] ),
+			isset( $_POST['enabled'] ) && '1' === sanitize_key( wp_unslash( $_POST['enabled'] ) ),
 			isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : ''
 		);
 
@@ -532,13 +528,17 @@ final class MissingTab implements Service {
 	public function handle_dismiss(): void {
 		check_admin_referer( self::ACTION_DISMISS );
 
+		if ( ! current_user_can( ReportPage::capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to check templates.', 'axle-page-template-usage' ), 403 );
+		}
+
 		$rows = $this->missing->get_missing( ReportPage::accessible_types() );
 		if ( $rows ) {
 			update_user_meta( get_current_user_id(), Missing::META_DISMISS, $this->signature( $rows ) );
 		}
 
 		$back = wp_get_referer();
-		wp_safe_redirect( $back ? $back : admin_url() );
+		wp_safe_redirect( $back ? $back : ReportPage::url() );
 		exit;
 	}
 }

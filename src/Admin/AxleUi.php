@@ -106,14 +106,17 @@ final class AxleUi {
 		if ( ! headers_sent() ) {
 			status_header( (int) $args['status'] );
 			nocache_headers();
+			// Older cores leave out no-store; guest pages can hold codes and personal details.
+			header( 'Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private' );
 			header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
 			header( 'X-Robots-Tag: noindex, nofollow' );
 		}
 
 		$site = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
-		$icon = (string) get_site_icon_url( 84 );
+		// The icon address without its query or fragment, so esc_url() has no & to encode inside the CSS.
+		$icon = (string) strtok( (string) get_site_icon_url( 84 ), '?#' );
 		$css  = '' !== $icon
-			? '.login h1 a{background-image:url("' . esc_url_raw( $icon ) . '");background-size:84px;border-radius:8px}'
+			? '.login h1 a{background-image:url("' . esc_url( $icon ) . '");background-size:84px;border-radius:8px}'
 			: '.login h1 a{background:none;width:auto;height:auto;text-indent:0;font-size:20px;line-height:1.3;font-weight:600;color:#3c434a;text-decoration:none}';
 		$css .= '.login .axle-guest-box{margin-top:20px;padding:26px 24px;font-weight:400;overflow:hidden;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.04)}'
 			. '.login .axle-guest-box form{margin:0;padding:0;border:0;box-shadow:none;background:none}'
@@ -151,13 +154,15 @@ final class AxleUi {
 					'checked'          => true,
 					'readonly'         => true,
 					'autofocus'        => true,
+					'disabled'         => true,
 				),
 				'button'   => array(
-					'type'  => true,
-					'name'  => true,
-					'value' => true,
-					'class' => true,
-					'id'    => true,
+					'type'     => true,
+					'name'     => true,
+					'value'    => true,
+					'class'    => true,
+					'id'       => true,
+					'disabled' => true,
 				),
 				'select'   => array(
 					'name'  => true,
@@ -202,11 +207,12 @@ final class AxleUi {
 		<?php if ( array() !== $args['links'] ) : ?>
 <p id="nav">
 			<?php
-			$links = array();
-			foreach ( (array) $args['links'] as $link ) {
-				$links[] = '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
+			foreach ( array_values( (array) $args['links'] ) as $i => $link ) {
+				if ( $i > 0 ) {
+					echo ' | ';
+				}
+				echo '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
 			}
-			echo implode( ' | ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each link is escaped above.
 			?>
 </p>
 		<?php endif; ?>
