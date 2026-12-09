@@ -72,6 +72,13 @@ test.describe( 'Theme check and template history', () => {
 		expect( moves[ 0 ].batch ).toMatch( /^[a-f0-9]{32}$/ );
 		expect( moves[ 0 ].batch ).toBe( moves[ 1 ].batch );
 		expect( moves.every( ( entry ) => 1 === entry.user_id ) ).toBe( true );
+
+		// --user_id lists one user's changes, 0 for WP-CLI. WP-CLI keeps --user for itself.
+		const byAdmin = history( '--user_id=1' );
+		expect( byAdmin.map( ( entry ) => entry.source ).sort() ).toEqual( [ 'bulk_move', 'bulk_move', 'editor', 'quick_edit' ] );
+		const bySystem = history( '--user_id=0' );
+		expect( bySystem.length ).toBeGreaterThan( 0 );
+		expect( bySystem.every( ( entry ) => 0 === entry.user_id && 'cli' === entry.source ) ).toBe( true );
 	} );
 
 	test( 'a whole batch is undone from the History tab, after a confirm step', async ( { page } ) => {

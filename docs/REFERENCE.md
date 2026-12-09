@@ -56,12 +56,12 @@ wp axle-page-template-usage apply-update-plan
 `check-update` downloads the waiting update of the active theme (or its parent) to a temporary file, reads its template names without running any theme code, deletes it, and lists the templates in use that the update takes away, with item counts. It installs and moves nothing. It exits with code 1 when any item would lose its template. `--cached` reuses the last check (kept for a day). `plan-update` saves what to use instead for one template (`--clear` removes the whole plan). The pages move right after the update is installed, as one history batch (source `theme_update`) with Undo. `apply-update-plan` runs a plan whose update is already installed, for when the `axle_page_template_usage_apply_on_update` filter turned the automatic run off.
 
 ```sh
-wp axle-page-template-usage history [--post=<id>] [--source=<source>] [--user=<id>] [--batch=<batch>] [--limit=<n>] [--format=<format>]
+wp axle-page-template-usage history [--post=<id>] [--source=<source>] [--user_id=<id>] [--batch=<batch>] [--limit=<n>] [--format=<format>]
 wp axle-page-template-usage undo <id>
 wp axle-page-template-usage undo-batch <batch>
 ```
 
-`history` lists recorded changes, newest first, and whether each can still be undone. `undo` undoes one change if the page still has the template it set. `undo-batch` undoes a whole batch (one move, one theme switch), skipping pages that changed since. WP-CLI has no user, so no edit checks and no limit.
+`history` lists recorded changes, newest first, and whether each can still be undone. `--user_id` lists the changes of one user, 0 for WP-CLI and other system changes. Up to 3.3.0 this was `--user`, which WP-CLI keeps for itself, so the filter never reached the command. `undo` undoes one change if the page still has the template it set. `undo-batch` undoes a whole batch (one move, one theme switch), skipping pages that changed since. WP-CLI has no user, so no edit checks and no limit.
 
 ## Hooks
 
