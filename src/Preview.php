@@ -249,7 +249,7 @@ final class Preview implements Service {
 	 */
 	public function enqueue(): void {
 		AxleUi::enqueue_front();
-		wp_enqueue_style( 'axle-page-template-usage-preview', plugins_url( 'assets/preview.css', PLUGIN_FILE ), array( 'axle-front' ), VERSION );
+		wp_enqueue_style( 'axle-page-template-usage-preview', plugins_url( 'assets/preview.css', PLUGIN_FILE ), array( AxleUi::HANDLE . '-front' ), VERSION );
 	}
 
 	/**
