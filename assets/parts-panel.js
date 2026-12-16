@@ -3,6 +3,8 @@
  * template part being edited. Before you change a header or footer, it says how
  * many pages and posts show it, links to those lists, and names the templates
  * that use it. Read only: it changes nothing.
+ *
+ * @param {Object} wp The WordPress script globals.
  */
 ( function ( wp ) {
 	'use strict';
