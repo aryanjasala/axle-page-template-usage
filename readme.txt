@@ -31,6 +31,12 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 
 **Template part usage.** With a block theme, the Templates tab lists every template part (the header, the footer and the rest) with the pages and posts that show it, worked out from the theme's templates, the ones saved in the Site Editor, the parts inside other parts and the patterns they use. Click a count to see those pages. In the Site Editor, a **Where it shows** panel says the same next to the part you are about to change. A template that points at a part the theme does not have shows nothing in its place, and visitors get no warning: those parts are marked **Missing**, and Site Health reports them.
 
+**Restoring a revision brings back its template.** Core keeps the template out of a page's revisions, so restoring last week's version of the pricing page leaves the new template on old content. Now the template is saved with each revision, restoring a revision gives the page the template it had then, and the revisions compare screen shows a **Template** row. The change goes into the history with the source "Revision restore", so it has an Undo. A revision saved before you updated the plugin has no template to give back and leaves the page's template alone.
+
+**Deleting a template says what it breaks.** When you delete a template in the Site Editor, a message says how many pages still used it and now show the default layout. **Move them to Default** moves them as one batch with an **Undo**, and when Axle Trash is active a link takes you to where the template can be restored. Only the post types you can edit are counted, and only the pages you could see in the list screen.
+
+**Fail a build that removes a template pages use.** Run `wp axle-page-template-usage export-usage > usage.json` on the live site to save the template names and how many pages use each one (no titles or content). A script from the plugin repository, `bin/check-template-usage.php`, needs no WordPress and no database: it reads the theme folder of a branch the same way the plugin reads a theme update and exits with code 1 when a template pages use is gone. A GitHub Actions example is in the repository under `docs/examples`.
+
 **Preview with another template.** Use "Preview with..." in a page row to open the page's front end with a different template before you change anything. The preview is only for you, nothing is saved, search engines are told to ignore it, and a bar at the bottom, in the colours of the admin bar, has a **Try** select to look at the next template without going back, plus "Use this template" and "Close". It works for classic and block templates, and only for pages you can edit.
 
 **Template history.** Every change of a page template is recorded: which page, the old and new template, who made the change, when, and where it came from (the editor, Quick Edit, the Move button, a theme switch or WP-CLI). The **History** tab filters by page, source, user, template and date, and a "Template history" link sits in the row actions on the Pages list. Undo a single change while the page still has the template that change set, or undo a whole batch (one Move click or one theme switch) after a confirm step.
@@ -52,6 +58,8 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 * `wp axle-page-template-usage check-theme <theme>` lists what would lose its template under an installed theme.
 * `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead. In a deploy, `wp theme activate <theme>` then `wp axle-page-template-usage apply-mapping`: the plan runs once, as one batch, on the first command after the switch, and `apply-mapping` reports it.
 * `wp axle-page-template-usage check-update` lists what the waiting update of the active theme would take away, and exits with code 1 when any page would lose its template. `plan-update <theme> <from> <to>` saves what to use instead, and `apply-update-plan` runs a plan whose update is installed.
+* `wp axle-page-template-usage export-usage` prints the templates pages use, with counts, as a file a build can check a theme against. `check-folder <folder>` checks theme folders against the pages now and exits with code 1 when a template pages use is missing from them.
+* `wp axle-page-template-usage template-usage <template>` lists the items that use a template, for example after it was deleted in the Site Editor, and exits with code 1 when there are any.
 * `wp axle-page-template-usage history` lists recorded changes, `undo <id>` and `undo-batch <batch>` undo them.
 * `wp axle-page-template-usage parts` lists every template part of a block theme with the items that show it, and exits with code 1 when items show a part the theme does not have.
 
@@ -122,6 +130,14 @@ The check compares what the installed theme and the updated package offer, both 
 = How does it know which pages show a template part? =
 
 It follows WordPress's own template hierarchy without loading any page: the posts page, the front page and the privacy policy page first, then the template chosen for the page, then templates made for its slug or ID, then the general page or single template, then `singular` and `index`. Templates edited in the Site Editor count over the theme's files. Pages are counted with one query per post type, so it stays fast on big sites. A plugin that changes the hierarchy while a page loads is not seen.
+
+= Does restoring a revision change the template of old revisions? =
+
+Only revisions saved after the plugin started keeping the template. An older revision has no template stored, so restoring it leaves the page's template as it is.
+
+= What does the deploy check need? =
+
+A manifest from `wp axle-page-template-usage export-usage` (template names, post types and counts) and PHP on the build machine. It does not need WordPress or a database. Templates that exist only in the Site Editor are marked in the manifest and are never reported, as a theme change cannot remove them.
 
 = Does it work on posts? =
 

@@ -11,6 +11,7 @@ use AryanX\Axle\PageTemplateUsage\History;
 use AryanX\Axle\PageTemplateUsage\Missing;
 use AryanX\Axle\PageTemplateUsage\Preview;
 use AryanX\Axle\PageTemplateUsage\TemplateParts;
+use AryanX\Axle\PageTemplateUsage\TemplateDelete;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
 use AryanX\Axle\PageTemplateUsage\UpdateCheck;
@@ -80,18 +81,26 @@ final class Command {
 	private UsageCheck $usage;
 
 	/**
+	 * What deleting a template breaks.
+	 *
+	 * @var TemplateDelete
+	 */
+	private TemplateDelete $delete;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Templates          $templates   Template data.
-	 * @param ThemeCheck         $theme_check Theme check.
-	 * @param History            $history     Template history.
-	 * @param Missing|null       $missing     Finder of missing templates.
-	 * @param Preview|null       $preview     Front end preview.
-	 * @param UpdateCheck|null   $updates     Theme update check.
-	 * @param TemplateParts|null $parts       Template part usage.
-	 * @param UsageCheck|null    $usage       Check of theme folders against the templates pages use.
+	 * @param Templates           $templates   Template data.
+	 * @param ThemeCheck          $theme_check Theme check.
+	 * @param History             $history     Template history.
+	 * @param Missing|null        $missing     Finder of missing templates.
+	 * @param Preview|null        $preview     Front end preview.
+	 * @param UpdateCheck|null    $updates     Theme update check.
+	 * @param TemplateParts|null  $parts       Template part usage.
+	 * @param UsageCheck|null     $usage       Check of theme folders against the templates pages use.
+	 * @param TemplateDelete|null $delete      What deleting a template breaks.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
@@ -100,6 +109,7 @@ final class Command {
 		$this->updates     = $updates ?? new UpdateCheck( $templates, $theme_check );
 		$this->parts       = $parts ?? new TemplateParts( $templates );
 		$this->usage       = $usage ?? new UsageCheck( $templates, $theme_check );
+		$this->delete      = $delete ?? new TemplateDelete( $templates, $history );
 	}
 
 	/**
@@ -343,6 +353,54 @@ final class Command {
 		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $missing, array( 'post_type', 'template', 'count' ) );
 
 		if ( $missing ) {
+			\WP_CLI::halt( 1 );
+		}
+	}
+
+	/**
+	 * Lists the items that use a template, before it is deleted or after it is gone.
+	 *
+	 * A template the theme still offers breaks nothing, and shows no items. After
+	 * a template is deleted in the Site Editor, the items on it fall back to the
+	 * default layout: this lists them, and `reassign` moves them as one batch with
+	 * Undo. Counts cover every item, as WP-CLI has no user. Exits with code 1 when
+	 * items would be left on a template that is not there.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <template>
+	 * : The template, as pages store it: a file or a slug.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage template-usage landing
+	 *     wp axle-page-template-usage template-usage landing --format=json && wp axle-page-template-usage reassign landing default
+	 *
+	 * @subcommand template-usage
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function template_usage( array $args, array $assoc_args ): void {
+		$impact = $this->delete->impact( (string) $args[0] );
+		$rows   = array();
+		foreach ( $impact['items'] as $item ) {
+			$rows[] = array(
+				'post_type' => $item['post_type'],
+				'template'  => (string) $args[0],
+				'count'     => $item['count'],
+			);
+		}
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'post_type', 'template', 'count' ) );
+
+		if ( $rows ) {
 			\WP_CLI::halt( 1 );
 		}
 	}

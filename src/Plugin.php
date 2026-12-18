@@ -81,6 +81,13 @@ final class Plugin {
 	private TemplateParts $parts;
 
 	/**
+	 * Count and move after a template is deleted.
+	 *
+	 * @var TemplateDelete
+	 */
+	private TemplateDelete $delete;
+
+	/**
 	 * Services that hook into WordPress.
 	 *
 	 * @var Service[]
@@ -177,6 +184,7 @@ final class Plugin {
 		$preview_tab     = new PreviewTab( $this->templates, $this->preview );
 		$this->parts     = new TemplateParts( $this->templates );
 		$parts_card      = new PartsCard( $this->parts );
+		$this->delete    = new TemplateDelete( $this->templates, $this->history );
 		$this->services  = array(
 			$this->history,
 			$this->templates,
@@ -185,6 +193,7 @@ final class Plugin {
 			$update_panel,
 			new Privacy( $this->history ),
 			new Revisions( $this->templates ),
+			$this->delete,
 			new ListColumn( $this->templates ),
 			$this->missing,
 			$this->preview,
@@ -217,7 +226,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ) ) );
+			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ), $this->delete ) );
 		}
 	}
 }
