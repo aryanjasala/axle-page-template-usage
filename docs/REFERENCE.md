@@ -68,6 +68,27 @@ wp axle-page-template-usage apply-update-plan
 `check-update` downloads the waiting update of the active theme (or its parent) to a temporary file, reads its template names without running any theme code, deletes it, and lists the templates in use that the update takes away, with item counts. It installs and moves nothing. It exits with code 1 when any item would lose its template. `--cached` reuses the last check (kept for a day). `plan-update` saves what to use instead for one template (`--clear` removes the whole plan). The pages move right after the update is installed, as one history batch (source `theme_update`) with Undo. `apply-update-plan` runs a plan whose update is already installed, for when the `axle_page_template_usage_apply_on_update` filter turned the automatic run off. A plan only runs while its theme is still the active theme or its parent: switching to another theme drops it, as an update of a theme pages do not use cannot take their template.
 
 ```sh
+wp axle-page-template-usage export-usage [--post_type=<type>]
+wp axle-page-template-usage check-folder <folder>... [--post_type=<type>] [--ignore=<template>] [--format=<format>]
+```
+
+`export-usage` prints the templates pages use as JSON: for each post type and template the number of items, and whether the template is saved in the Site Editor (`saved`, which a theme change cannot remove). It holds no titles, URLs or authors, so it is safe to keep as a build artifact. Counts cover every item, as WP-CLI has no user. `check-folder` reads one or more theme folders (a child theme and its parent) the way the plugin reads a theme update, without running theme code, and lists the templates pages use that none of them offers. It exits with code 1 when any is missing. `--ignore` leaves out templates that are meant to go.
+
+For a build with no WordPress and no database, `bin/check-template-usage.php` in the plugin repository runs the same check against a saved manifest:
+
+```sh
+php bin/check-template-usage.php --manifest=usage.json --theme=wp-content/themes/my-theme [--theme=<parent>] [--ignore=<template>] [--format=text|json|github]
+```
+
+Exit code 0 when every template pages use is still there, 1 when some are gone, 2 for wrong use. `--format=github` prints workflow annotations. A GitHub Actions job that does this is in `docs/examples/template-usage-check.yml`.
+
+```sh
+wp axle-page-template-usage template-usage <template> [--format=<format>]
+```
+
+Lists the items that use a template, for the post types and counts the Site Editor shows after a delete. A template the theme still offers breaks nothing and lists no items. After a template is deleted, this lists what fell back to the default layout (exit code 1 when there are any), and `reassign <template> default` moves them as one batch with Undo.
+
+```sh
 wp axle-page-template-usage history [--post=<id>] [--source=<source>] [--user_id=<id>] [--batch=<batch>] [--limit=<n>] [--format=<format>]
 wp axle-page-template-usage undo <id>
 wp axle-page-template-usage undo-batch <batch>
@@ -88,6 +109,14 @@ An item's template is worked out the way core's template loader picks it, withou
 Items are counted with one grouped query per post type, plus one small query for the items a slug or ID template picks out. Counts cover the post types the person can edit, and the items they could see in the list, like every other count of the plugin.
 
 `GET /wp-json/axle-page-template-usage/v1/template-part-usage?id=<theme//slug>` answers the Site Editor's "Where it shows" panel: `key`, `title`, `exists`, `total`, `items` (post type, count, text, list URL) and `templates` (slug, title). It needs the Axle Page Template Usage capability. Lists narrow to the items that show a part with `edit.php?post_type=<type>&axle_ptu_part=<slug>`.
+
+When a template is deleted in the Site Editor (`DELETE /wp/v2/templates/<theme>//<slug>`), the response carries `axle_page_template_usage`: `slug`, `total`, `items` (post type, label, count) and `restore_url` (Axle Trash, when it is active). Only people with the Axle Page Template Usage capability get it, only for post types they can edit and only for the items they could see in the list screen, and a template the theme still offers breaks nothing. The Site Editor shows it as a snackbar with **Move to Default** and **Undo**, which call these routes, all needing the same capability:
+
+- `GET /wp-json/axle-page-template-usage/v1/template-usage?template=<slug>` returns the same object.
+- `POST /wp-json/axle-page-template-usage/v1/template-move` with `template`, `post_type`, optional `to` (default `default`) and `batch` moves up to 500 items per call (skipping the ones the person cannot edit) and returns `moved`, `skipped`, `remaining` and `batch`. Call it again with the batch while `remaining` is above 0.
+- `POST /wp-json/axle-page-template-usage/v1/template-undo` with `batch` undoes a move, for the post types the person can edit.
+
+Revisions keep the template: it is added to core's revisioned meta keys (`wp_post_revision_meta_keys`) for post types with revisions that offer templates, without being registered for REST. Restoring a revision gives the page the template it had, as one history entry with the source `revision`. A revision saved before the plugin kept templates has none and leaves the page's template alone. A revision that was saved while the page used the default template carries the mark `_axle_page_template_usage_tracked`, which uninstalling removes. A template the theme no longer has is not restored.
 
 ## Hooks
 
@@ -155,6 +184,16 @@ Items are counted with one grouped query per post type, plus one small query for
 | `axle_page_template_usage_undo_limit` | filter | `( int $limit )`. Changes one "Undo this batch" click handles. Default 500 |
 | `axle_page_template_usage_undone` | action | `( object $entry )`. Fires after one change was undone |
 | `axle_page_template_usage_batch_undone` | action | `( string $batch, array $summary )`. Fires after a batch was undone, in whole or in part |
+| `axle_page_template_usage_revision_template` | filter | `( bool $track, string $post_type )`. Whether the revisions of a post type keep the template and restore it. Default true for post types with revisions that offer templates |
+| `axle_page_template_usage_restore_revision_template` | filter | `( bool $restore, int $post_id, int $revision_id, string $template )`. Whether restoring a revision also restores its template |
+| `axle_page_template_usage_revision_template_restored` | action | `( int $post_id, int $revision_id, string $template, string $previous, string $batch )`. Fires after a restored revision gave its template to the page |
+| `axle_page_template_usage_revision_template_skipped` | action | `( int $post_id, int $revision_id, string $template, WP_Error $error )`. Fires when the template of a restored revision could not be put back, for example because the theme lost it |
+| `axle_page_template_usage_usage_manifest` | filter | `( array $manifest )`. The manifest `export-usage` prints: version, generated, theme and templates (post_type, template, count, saved) |
+| `axle_page_template_usage_usage_check_missing` | filter | `( array $missing, string[] $folders )`. The templates `check-folder` found missing from the theme folders |
+| `axle_page_template_usage_template_delete_impact` | filter | `( array $impact, string $slug )`. What deleting a template breaks, as the Site Editor and REST show it: slug, total, items and restore_url |
+| `axle_page_template_usage_template_restore_url` | filter | `( string $url )`. The link to where a deleted template can be restored. Axle Trash when it is active, else empty |
+| `axle_page_template_usage_template_move_limit` | filter | `( int $limit )`. Most items one move request from a deleted template changes. Default 500 |
+| `axle_page_template_usage_template_deleted` | action | `( string $slug, array $impact )`. Fires after a template is deleted that pages still use, which now show the default layout |
 
 The templates themselves come from core, so the core `theme_{$post_type}_templates` filter adds or removes them everywhere, including in this plugin.
 
