@@ -1,21 +1,7 @@
 /*
- * The preview bar uses the shared front-end bar (axle-front.css). Core's plain
- * button is blue on white, which is too faint on the bar's dark background, so
- * the secondary buttons here get light text. The primary button is core's own.
+ * The preview bar uses the shared front-end bar (axle-front.css), which also
+ * gives its secondary buttons light text on the dark bar.
  */
-.axle-front-bar.wp-core-ui .button:not(.button-primary) {
-	color: #f0f0f1;
-	background: transparent;
-	border-color: #8c8f94;
-}
-
-.axle-front-bar.wp-core-ui .button:not(.button-primary):hover,
-.axle-front-bar.wp-core-ui .button:not(.button-primary):focus {
-	color: #fff;
-	background: #2c3338;
-	border-color: #fff;
-}
-
 .axle-front-bar .aptu-preview-switch {
 	flex-wrap: nowrap;
 }

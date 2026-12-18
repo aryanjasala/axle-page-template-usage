@@ -192,4 +192,20 @@ final class UpdateCheckTest extends TestCase {
 		$this->assertSame( array( 'page' ), array_keys( $report['groups'] ) );
 		$this->assertSame( array( 'a.php' ), array_column( $report['groups']['page'], 'slug' ) );
 	}
+	public function test_a_plan_for_a_theme_that_is_no_longer_active_or_parent_is_dropped_without_running(): void {
+		// Planned while "retired" was active. The site moved to child/parent since, and "retired" was updated later.
+		$this->installed                            = '2.0.0';
+		$this->options[ UpdateCheck::OPTION_PLANS ] = array(
+			'retired' => array(
+				'map'  => array( 'page' => array( 'old.php' => 'default' ) ),
+				'from' => '1.0.0',
+				'time' => time(),
+				'user' => 3,
+			),
+		);
+		Functions\expect( 'wp_generate_uuid4' )->never();
+
+		$this->assertSame( array(), $this->updates->apply( true ) );
+		$this->assertArrayNotHasKey( UpdateCheck::OPTION_PLANS, $this->options, 'Pages use the active theme, so the plan has nothing left to do.' );
+	}
 }

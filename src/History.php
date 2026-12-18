@@ -25,7 +25,8 @@ final class History implements Service {
 	public const OPTION_DB  = 'axle_page_template_usage_db_version';
 	public const CRON       = 'axle_page_template_usage_purge';
 
-	public const SOURCES = array( 'editor', 'quick_edit', 'bulk_move', 'theme_switch', 'theme_update', 'cli', 'ability', 'preview', 'undo', 'other' );
+	// `ability` stays for changes recorded by versions that had an ability to move items.
+	public const SOURCES = array( 'editor', 'quick_edit', 'bulk_move', 'theme_switch', 'theme_update', 'cli', 'ability', 'preview', 'revision', 'undo', 'other' );
 
 	private const DEFAULT_CAP       = 10000;
 	private const DEFAULT_RETENTION = 365;
@@ -65,6 +66,7 @@ final class History implements Service {
 		add_action( 'deleted_post_meta', array( $this, 'on_deleted' ), 10, 4 );
 		add_action( 'shutdown', array( $this, 'flush' ) );
 		add_action( 'deleted_user', array( $this, 'anonymize_user' ) );
+		add_action( 'wpmu_delete_user', array( $this, 'forget_network_user' ) );
 		add_action( self::CRON, array( $this, 'purge' ) );
 	}
 
@@ -101,11 +103,10 @@ final class History implements Service {
 	public static function install(): void {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		$table   = self::table();
 		$collate = $wpdb->get_charset_collate();
 
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta(
 			"CREATE TABLE {$table} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -263,9 +264,8 @@ final class History implements Service {
 			return 'cli';
 		}
 
-		// Only reads which request this is, nothing is saved from it.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'inline-save' === $_POST['action'] ) {
+		// Core's Quick Edit handler is running: it saves the template inside this action.
+		if ( wp_doing_ajax() && doing_action( 'wp_ajax_inline-save' ) ) {
 			return 'quick_edit';
 		}
 
@@ -479,6 +479,46 @@ final class History implements Service {
 	 */
 	public function anonymize_user( $user_id ): void {
 		$this->erase_user( (int) $user_id );
+	}
+
+	/**
+	 * A user deleted from the whole network: every site keeps its history, without the person.
+	 *
+	 * `deleted_user` only fires for the site the deletion runs on. Sites without
+	 * the history table (the plugin never ran there) are skipped.
+	 *
+	 * @param int $user_id Deleted user.
+	 */
+	public function forget_network_user( $user_id ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id < 1 || ! is_multisite() ) {
+			return;
+		}
+
+		/**
+		 * Filters the sites whose template history forgets a user deleted from the network.
+		 *
+		 * @param int[] $site_ids Default: every site, on every network.
+		 * @param int   $user_id  Deleted user.
+		 */
+		$sites = (array) apply_filters(
+			'axle_page_template_usage_network_user_sites',
+			get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 0,
+				)
+			),
+			$user_id
+		);
+
+		foreach ( array_map( 'intval', $sites ) as $site_id ) {
+			switch_to_blog( $site_id );
+			if ( get_option( self::OPTION_DB ) ) {
+				$this->erase_user( $user_id );
+			}
+			restore_current_blog();
+		}
 	}
 
 	/**

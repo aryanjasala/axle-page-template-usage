@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
 use AryanX\Axle\PageTemplateUsage\History;
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 
@@ -71,6 +72,7 @@ final class HistoryTab implements Service {
 			'cli'          => __( 'WP-CLI', 'axle-page-template-usage' ),
 			'ability'      => __( 'Ability', 'axle-page-template-usage' ),
 			'preview'      => __( 'Preview', 'axle-page-template-usage' ),
+			'revision'     => __( 'Revision restore', 'axle-page-template-usage' ),
 			'undo'         => __( 'Undo', 'axle-page-template-usage' ),
 			'other'        => __( 'Other', 'axle-page-template-usage' ),
 		);
@@ -104,7 +106,7 @@ final class HistoryTab implements Service {
 	 */
 	public static function undo_limit(): int {
 		/**
-		 * Filters how many changes one "Undo this batch" click, or one undo ability run, handles.
+		 * Filters how many changes one "Undo this batch" click handles.
 		 *
 		 * @param int $limit Default 500.
 		 */
@@ -128,27 +130,22 @@ final class HistoryTab implements Service {
 	 */
 	private function requested(): array {
 		// Read-only list filters, like core's own list table filters.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$text = static function ( string $key ): string {
-			return isset( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : '';
-		};
-		$date = static function ( string $key ) use ( $text ): string {
-			$value = $text( $key );
+		$date = static function ( string $key ): string {
+			$value = Request::text( $key );
 			return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ? $value : '';
 		};
 
 		$args = array(
-			'post_id'  => isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0,
-			'source'   => sanitize_key( $text( 'source' ) ),
-			'user_id'  => isset( $_GET['user'] ) && '' !== $_GET['user'] ? absint( $_GET['user'] ) : '',
-			'template' => $text( 'template' ),
-			'batch'    => preg_replace( '/[^a-f0-9-]/', '', strtolower( $text( 'batch' ) ) ),
+			'post_id'  => Request::int( 'post' ),
+			'source'   => Request::key( 'source' ),
+			'user_id'  => '' !== Request::text( 'user' ) ? Request::int( 'user' ) : '',
+			'template' => Request::text( 'template' ),
+			'batch'    => preg_replace( '/[^a-f0-9-]/', '', strtolower( Request::text( 'batch' ) ) ),
 			'from'     => $date( 'from' ),
 			'to'       => $date( 'to' ),
-			'page'     => isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1,
+			'page'     => max( 1, Request::int( 'paged' ) ),
 			'per_page' => self::per_page(),
 		);
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		// Only the changes of post types this user can edit.
 		$args['post_types'] = ReportPage::accessible_types();
@@ -320,7 +317,7 @@ final class HistoryTab implements Service {
 						</td>
 						<td><?php echo esc_html( $this->user_name( (int) $entry->user_id ) ); ?></td>
 						<td>
-							<span class="axle-badge axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
+							<span class="axle-badge aptu-source axle-badge--<?php echo esc_attr( 'undo' === $entry->source ? 'info' : 'neutral' ); ?>"><?php echo esc_html( $sources[ $entry->source ] ?? $entry->source ); ?></span>
 							<?php if ( '' !== $entry->batch ) : ?>
 								<br><a class="aptu-batch-link" href="<?php echo esc_url( self::url( array( 'batch' => $entry->batch ) ) ); ?>"><?php esc_html_e( 'Whole batch', 'axle-page-template-usage' ); ?></a>
 							<?php endif; ?>
@@ -340,7 +337,7 @@ final class HistoryTab implements Service {
 	 * @param string $gmt Time in UTC, as stored.
 	 */
 	private function print_time( string $gmt ): void {
-		echo AxleUi::relative_time( (int) strtotime( $gmt . ' UTC' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+		echo wp_kses( AxleUi::relative_time( (int) strtotime( $gmt . ' UTC' ) ), Display::allowed_html() );
 	}
 
 	/**
@@ -414,7 +411,8 @@ final class HistoryTab implements Service {
 			<?php wp_nonce_field( self::ACTION_UNDO . $entry->id ); ?>
 			<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_UNDO ); ?>">
 			<input type="hidden" name="entry" value="<?php echo esc_attr( (string) $entry->id ); ?>">
-			<button type="submit" class="button">
+			<?php // A link-looking Undo on every row, as core's lists do, not a full button. ?>
+			<button type="submit" class="button-link">
 				<?php esc_html_e( 'Undo', 'axle-page-template-usage' ); ?>
 				<span class="screen-reader-text">
 					<?php
@@ -588,7 +586,7 @@ final class HistoryTab implements Service {
 	 * Undoes one change.
 	 */
 	public function handle_undo(): void {
-		$id = isset( $_POST['entry'] ) ? absint( $_POST['entry'] ) : 0;
+		$id = isset( $_POST['entry'] ) ? absint( wp_unslash( $_POST['entry'] ) ) : 0;
 		check_admin_referer( self::ACTION_UNDO . $id );
 		$this->authorize();
 

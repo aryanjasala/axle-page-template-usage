@@ -362,6 +362,39 @@ final class HistoryTest extends TestCase {
 		$this->assertSame( 0, $this->history->erase_user( 0 ) );
 	}
 
+	public function test_deleting_a_user_from_the_network_takes_them_out_of_every_sites_history(): void {
+		Actions\expectAdded( 'wpmu_delete_user' )->once();
+		Functions\when( 'is_multisite' )->justReturn( true );
+		Functions\when( 'get_sites' )->justReturn( array( 1, 2, 3 ) );
+		$blog = 1;
+		Functions\when( 'switch_to_blog' )->alias(
+			function ( $id ) use ( &$blog ) {
+				$blog             = (int) $id;
+				$this->db->prefix = 1 === $blog ? 'wp_' : 'wp_' . $blog . '_';
+				return true;
+			}
+		);
+		Functions\when( 'restore_current_blog' )->alias(
+			function () use ( &$blog ) {
+				$blog             = 1;
+				$this->db->prefix = 'wp_';
+				return true;
+			}
+		);
+		// Site 3 never had the plugin, so it has no table.
+		Functions\when( 'get_option' )->alias(
+			static function ( $name, $fallback = false ) use ( &$blog ) {
+				return History::OPTION_DB === $name && 3 !== $blog ? History::DB_VERSION : $fallback;
+			}
+		);
+
+		$this->history->register();
+		$this->history->forget_network_user( 4 );
+
+		$this->assertSame( array( 'wp_axle_ptu_history', 'wp_2_axle_ptu_history' ), array_column( $this->db->updates, 0 ) );
+		$this->assertSame( 'wp_', $this->db->prefix, 'Back on the site it started on.' );
+	}
+
 	public function test_a_post_filter_of_zero_is_no_filter_but_a_user_of_zero_is(): void {
 		Functions\when( 'get_gmt_from_date' )->returnArg();
 		$this->history->query(

@@ -28,6 +28,14 @@ final class TemplateFiles {
 	private const MAX_JSON = 1048576;
 
 	/**
+	 * The headers of a classic template, as get_file_data() takes them.
+	 */
+	private const HEADERS = array(
+		'name'  => 'Template Name',
+		'types' => 'Template Post Type',
+	);
+
+	/**
 	 * Templates a theme folder offers.
 	 *
 	 * Classic templates are PHP files in the theme folder or one folder down with a
@@ -36,50 +44,66 @@ final class TemplateFiles {
 	 * `block-templates/*.html`) that are not one of core's default templates: for the
 	 * post types `theme.json` names in customTemplates, or for every post type.
 	 *
-	 * @param string $dir Theme folder, or a folder holding the pieces read from a package.
+	 * @param string $dir Theme folder.
 	 * @return array<string, array<string, string>> Post type (or ANY) => ( template file or slug => name ).
 	 */
 	public static function from_dir( string $dir ): array {
-		$dir   = untrailingslashit( $dir );
-		$found = array();
+		$dir = untrailingslashit( $dir );
 		if ( '' === $dir || ! is_dir( $dir ) ) {
-			return $found;
+			return array();
 		}
 
-		$files = array_merge( (array) glob( $dir . '/*.php' ), (array) glob( $dir . '/*/*.php' ) );
+		$classic = array();
+		$files   = array_merge( (array) glob( $dir . '/*.php' ), (array) glob( $dir . '/*/*.php' ) );
 		foreach ( array_slice( $files, 0, 3000 ) as $file ) {
-			$headers = get_file_data(
-				$file,
-				array(
-					'name'  => 'Template Name',
-					'types' => 'Template Post Type',
-				)
-			);
-			if ( '' === trim( $headers['name'] ) ) {
+			$classic[ ltrim( substr( $file, strlen( $dir ) ), '/' ) ] = get_file_data( $file, self::HEADERS );
+		}
+
+		$blocks = array();
+		foreach ( array( 'templates', 'block-templates' ) as $folder ) {
+			foreach ( (array) glob( $dir . '/' . $folder . '/*.html' ) as $file ) {
+				$blocks[] = basename( $file, '.html' );
+			}
+		}
+
+		$json = $dir . '/theme.json';
+		$data = is_readable( $json ) && filesize( $json ) <= self::MAX_JSON ? wp_json_file_decode( $json, array( 'associative' => true ) ) : null;
+
+		return self::collect( $classic, $blocks, self::custom_templates( $data ) );
+	}
+
+	/**
+	 * Turns what was read from a theme into templates per post type.
+	 *
+	 * @param array<string, array<string, string>>                     $classic PHP file path => its Template Name and Template Post Type headers.
+	 * @param string[]                                                 $blocks  Slugs of the block template files.
+	 * @param array<string, array{title: string, postTypes: string[]}> $custom  Custom templates `theme.json` declares.
+	 * @return array<string, array<string, string>> Post type (or ANY) => ( template file or slug => name ).
+	 */
+	private static function collect( array $classic, array $blocks, array $custom ): array {
+		$found = array();
+		foreach ( $classic as $slug => $headers ) {
+			$name = trim( (string) $headers['name'] );
+			if ( '' === $name ) {
 				continue;
 			}
 
-			$types = '' === trim( $headers['types'] ) ? array( 'page' ) : array_filter( array_map( 'sanitize_key', explode( ',', $headers['types'] ) ) );
-			$slug  = ltrim( substr( $file, strlen( $dir ) ), '/' );
+			$types = '' === trim( (string) $headers['types'] ) ? array( 'page' ) : array_filter( array_map( 'sanitize_key', explode( ',', (string) $headers['types'] ) ) );
 			foreach ( $types as $type ) {
-				$found[ $type ][ $slug ] = trim( $headers['name'] );
+				$found[ $type ][ (string) $slug ] = $name;
 			}
 		}
 
-		$custom   = self::custom_templates( $dir );
 		$defaults = function_exists( 'get_default_block_template_types' ) ? array_keys( get_default_block_template_types() ) : array();
-		foreach ( array( 'templates', 'block-templates' ) as $folder ) {
-			foreach ( (array) glob( $dir . '/' . $folder . '/*.html' ) as $file ) {
-				$slug = basename( $file, '.html' );
-				if ( in_array( $slug, $defaults, true ) ) {
-					continue;
-				}
+		foreach ( $blocks as $slug ) {
+			if ( in_array( $slug, $defaults, true ) ) {
+				continue;
+			}
 
-				$title = isset( $custom[ $slug ]['title'] ) ? $custom[ $slug ]['title'] : $slug;
-				$types = isset( $custom[ $slug ] ) ? $custom[ $slug ]['postTypes'] : array( self::ANY );
-				foreach ( $types as $type ) {
-					$found[ $type ][ $slug ] = $title;
-				}
+			$title = isset( $custom[ $slug ]['title'] ) ? $custom[ $slug ]['title'] : $slug;
+			$types = isset( $custom[ $slug ] ) ? $custom[ $slug ]['postTypes'] : array( self::ANY );
+			foreach ( $types as $type ) {
+				$found[ $type ][ $slug ] = $title;
 			}
 		}
 
@@ -87,18 +111,30 @@ final class TemplateFiles {
 	}
 
 	/**
-	 * Custom templates `theme.json` declares.
+	 * The two headers a classic template has, read from the start of a PHP file the way get_file_data() reads them.
 	 *
-	 * @param string $dir Theme folder.
-	 * @return array<string, array{title: string, postTypes: string[]}> Slug => details.
+	 * @param string $text The first 8 KB of the file.
+	 * @return array{name: string, types: string}
 	 */
-	private static function custom_templates( string $dir ): array {
-		$file = $dir . '/theme.json';
-		if ( ! is_readable( $file ) || filesize( $file ) > self::MAX_JSON ) {
-			return array();
+	private static function headers( string $text ): array {
+		$text    = str_replace( "\r", "\n", $text );
+		$headers = array();
+		foreach ( self::HEADERS as $field => $label ) {
+			$headers[ $field ] = preg_match( '/^(?:[ \t]*<\?php)?[ \t\/*#@]*' . preg_quote( $label, '/' ) . ':(.*)$/mi', $text, $match ) && $match[1]
+				? trim( (string) preg_replace( '/\s*(?:\*\/|\?>).*/', '', $match[1] ) )
+				: '';
 		}
 
-		$data   = json_decode( (string) self::filesystem()->get_contents( $file ), true );
+		return $headers;
+	}
+
+	/**
+	 * Custom templates `theme.json` declares.
+	 *
+	 * @param mixed $data `theme.json`, decoded.
+	 * @return array<string, array{title: string, postTypes: string[]}> Slug => details.
+	 */
+	private static function custom_templates( $data ): array {
 		$custom = array();
 		foreach ( (array) ( is_array( $data ) ? ( $data['customTemplates'] ?? array() ) : array() ) as $item ) {
 			if ( ! is_array( $item ) || empty( $item['name'] ) ) {
@@ -146,9 +182,9 @@ final class TemplateFiles {
 	/**
 	 * Templates a theme package (a zip) would offer, read from the zip without installing it.
 	 *
-	 * Only the pieces that matter are copied to a temporary folder: the first 8 KB
-	 * of PHP files (the header), `theme.json`, and empty files named like the block
-	 * templates. The folder is deleted before this returns.
+	 * Only the pieces that matter are read, in memory: the first 8 KB of PHP files
+	 * (the header), `theme.json`, and the names of the block template files.
+	 * Nothing is unpacked or written anywhere.
 	 *
 	 * @param string $zip Path of the downloaded package.
 	 * @return array<string, array<string, string>>|\WP_Error Same shape as from_dir().
@@ -159,22 +195,35 @@ final class TemplateFiles {
 			return $pieces;
 		}
 
-		$work = trailingslashit( get_temp_dir() ) . 'axle-ptu-' . wp_generate_password( 12, false );
-		if ( ! wp_mkdir_p( $work ) ) {
-			return new \WP_Error( 'axle_page_template_usage_update_temp', __( 'The update could not be read: there is no folder to put it in.', 'axle-page-template-usage' ) );
+		$archive = new \ZipArchive();
+		if ( true !== $archive->open( $zip ) ) {
+			return new \WP_Error( 'axle_page_template_usage_update_zip', __( 'The update package could not be opened.', 'axle-page-template-usage' ) );
 		}
 
-		$fs = self::filesystem();
-		try {
-			$error = self::copy_pieces( $zip, $pieces, $work, $fs );
-			if ( is_wp_error( $error ) ) {
-				return $error;
+		$classic = array();
+		$blocks  = array();
+		$data    = null;
+		foreach ( $pieces as $piece ) {
+			if ( 'html' === $piece['kind'] ) {
+				$blocks[] = basename( $piece['path'], '.html' );
+				continue;
 			}
 
-			return self::from_dir( $work );
-		} finally {
-			$fs->delete( $work, true );
+			if ( 'php' === $piece['kind'] ) {
+				$text                      = $archive->getFromIndex( $piece['index'], 8192 );
+				$classic[ $piece['path'] ] = self::headers( is_string( $text ) ? $text : '' );
+				continue;
+			}
+
+			$stat = $archive->statIndex( $piece['index'] );
+			if ( is_array( $stat ) && (int) $stat['size'] <= self::MAX_JSON ) {
+				$text = $archive->getFromIndex( $piece['index'], self::MAX_JSON );
+				$data = is_string( $text ) ? json_decode( $text, true ) : null;
+			}
 		}
+		$archive->close();
+
+		return self::collect( $classic, $blocks, self::custom_templates( $data ) );
 	}
 
 	/**
@@ -255,59 +304,5 @@ final class TemplateFiles {
 		}
 
 		return $pieces;
-	}
-
-	/**
-	 * Writes the readable pieces of a package into a folder.
-	 *
-	 * @param string                                                    $zip    Package.
-	 * @param array<int, array{index: int, path: string, kind: string}> $pieces From list_pieces().
-	 * @param string                                                    $work   Empty folder.
-	 * @param \WP_Filesystem_Base                                       $fs     Direct filesystem.
-	 * @return true|\WP_Error
-	 */
-	private static function copy_pieces( string $zip, array $pieces, string $work, $fs ) {
-		$archive = new \ZipArchive();
-		if ( true !== $archive->open( $zip ) ) {
-			return new \WP_Error( 'axle_page_template_usage_update_zip', __( 'The update package could not be opened.', 'axle-page-template-usage' ) );
-		}
-
-		foreach ( $pieces as $piece ) {
-			$target = $work . '/' . $piece['path'];
-			wp_mkdir_p( dirname( $target ) );
-
-			if ( 'html' === $piece['kind'] ) {
-				$body = '';
-			} else {
-				$body = $archive->getFromIndex( $piece['index'], 'json' === $piece['kind'] ? self::MAX_JSON : 8192 );
-				$body = is_string( $body ) ? $body : '';
-			}
-
-			$fs->put_contents( $target, $body );
-		}
-
-		$archive->close();
-
-		return true;
-	}
-
-	/**
-	 * A direct filesystem object for the temporary folder, whatever the site uses for updates.
-	 *
-	 * @return \WP_Filesystem_Base
-	 */
-	private static function filesystem() {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
-		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
-
-		// Core defines these when it connects a filesystem, which this does not do. The same values.
-		if ( ! defined( 'FS_CHMOD_DIR' ) ) {
-			define( 'FS_CHMOD_DIR', ( fileperms( ABSPATH ) & 0777 | 0755 ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant.
-		}
-		if ( ! defined( 'FS_CHMOD_FILE' ) ) {
-			define( 'FS_CHMOD_FILE', ( fileperms( ABSPATH . 'index.php' ) & 0777 | 0644 ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant.
-		}
-
-		return new \WP_Filesystem_Direct( null );
 	}
 }

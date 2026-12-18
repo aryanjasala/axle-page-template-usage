@@ -123,8 +123,8 @@ final class UpdateCheck implements Service {
 	/**
 	 * Downloads the package of a waiting update and works out which templates it takes away.
 	 *
-	 * Nothing is installed and nothing of the theme runs. The download and the
-	 * folder it is read in are deleted before this returns.
+	 * Nothing is installed and nothing of the theme runs. The package is read in
+	 * memory, and the download is deleted before this returns.
 	 *
 	 * @param string $stylesheet Theme folder name: the active theme or its parent.
 	 * @return array<string, mixed>|\WP_Error The result: stylesheet, name, from, to, time, lost, targets. Template names only.
@@ -298,6 +298,46 @@ final class UpdateCheck implements Service {
 		$lifetime = max( MINUTE_IN_SECONDS, (int) apply_filters( 'axle_page_template_usage_update_check_lifetime', DAY_IN_SECONDS ) );
 
 		return time() - (int) ( $result['time'] ?? 0 ) > $lifetime ? null : $result;
+	}
+
+	/**
+	 * Waiting updates nobody checked, while items the current user can edit use a template one of them could take away.
+	 *
+	 * @return array<string, array{stylesheet: string, name: string, role: string, from: string, to: string, package: string}> Stylesheet => details.
+	 */
+	public function unchecked(): array {
+		$waiting = array();
+		foreach ( $this->pending_updates() as $stylesheet => $update ) {
+			if ( null === $this->get_result( (string) $stylesheet ) ) {
+				$waiting[ $stylesheet ] = $update;
+			}
+		}
+
+		return $waiting && $this->templates_in_use() ? $waiting : array();
+	}
+
+	/**
+	 * Whether any item the current user can see sits on a template other than the default one.
+	 *
+	 * @return bool
+	 */
+	private function templates_in_use(): bool {
+		$types = array_map(
+			static function ( \WP_Post_Type $type ): string {
+				return $type->name;
+			},
+			$this->templates->get_post_types()
+		);
+
+		foreach ( array_intersect( $types, ReportPage::accessible_types() ) as $type ) {
+			foreach ( $this->templates->get_usage_counts( $type ) as $slug => $count ) {
+				if ( $count && ! $this->templates->is_default( (string) $slug ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -504,7 +544,9 @@ final class UpdateCheck implements Service {
 	 * Runs the plans whose update is installed, and drops the ones that are stale.
 	 *
 	 * A plan is due when the installed version is not the one it was made for.
-	 * It is removed before it runs, so two requests never run it twice.
+	 * It is removed before it runs, so two requests never run it twice. A plan
+	 * for a theme that is neither active nor the parent any more is dropped:
+	 * pages only use those two, so its update cannot take a template from them.
 	 *
 	 * @param bool $force Run due plans even when the filter says to wait for a manual run.
 	 * @return array<string, array<string, mixed>> Stylesheet => switch state, for the plans that ran.
@@ -532,13 +574,14 @@ final class UpdateCheck implements Service {
 		 */
 		$lifetime = max( HOUR_IN_SECONDS, (int) apply_filters( 'axle_page_template_usage_update_plan_lifetime', 14 * DAY_IN_SECONDS ) );
 		$ran      = array();
+		$in_use   = array_map( 'strval', array( get_stylesheet(), get_template() ) );
 
 		foreach ( $plans as $stylesheet => $plan ) {
 			$stylesheet = (string) $stylesheet;
 			$theme      = wp_get_theme( $stylesheet );
 			$plan       = (array) $plan;
 
-			if ( ! $theme->exists() || time() - (int) ( $plan['time'] ?? 0 ) > $lifetime ) {
+			if ( ! $theme->exists() || ! in_array( $stylesheet, $in_use, true ) || time() - (int) ( $plan['time'] ?? 0 ) > $lifetime ) {
 				unset( $plans[ $stylesheet ] );
 				continue;
 			}
@@ -549,7 +592,7 @@ final class UpdateCheck implements Service {
 
 			unset( $plans[ $stylesheet ] );
 			update_option( self::OPTION_PLANS, $plans, true );
-			$ran[ $stylesheet ] = $this->theme->start_update( $stylesheet, (array) $plan['map'], (int) ( $plan['user'] ?? 0 ), ThemeCheck::batch_size( $stylesheet ) );
+			$ran[ $stylesheet ] = $this->theme->start_update( $stylesheet, (array) $plan['map'], (int) ( $plan['user'] ?? 0 ), ThemeCheck::run_limit( $stylesheet ) );
 		}
 
 		if ( get_option( self::OPTION_PLANS ) !== $plans ) {

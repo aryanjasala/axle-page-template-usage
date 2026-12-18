@@ -11,6 +11,15 @@ const metaOf = ( id ) => wpEval( `echo get_post_meta( ${ id }, '_wp_page_templat
 const setMeta = ( id, value ) => wp( 'post', 'meta', 'update', String( id ), '_wp_page_template', value );
 const history = ( ...args ) => JSON.parse( wp( 'axle-page-template-usage', 'history', '--format=json', ...args ) );
 const createPage = ( title, status = 'publish' ) => Number( wp( 'post', 'create', '--post_type=page', `--post_status=${ status }`, `--post_title=${ title }`, '--porcelain' ) );
+const BATCH_PLUGIN = 'aptu-e2e-batch-size.php';
+// Sets the switch batch size for every request, wp-admin included, through a must-use plugin. Null removes it.
+const batchSize = ( size ) =>
+	wpEval(
+		size
+			? `wp_mkdir_p( WPMU_PLUGIN_DIR ); file_put_contents( WPMU_PLUGIN_DIR . '/${ BATCH_PLUGIN }', '<?php add_filter( "axle_page_template_usage_switch_batch_size", function () { return ${ size }; } );' );`
+			: `if ( file_exists( WPMU_PLUGIN_DIR . '/${ BATCH_PLUGIN }' ) ) { unlink( WPMU_PLUGIN_DIR . '/${ BATCH_PLUGIN }' ); }`
+	);
+const switchState = () => JSON.parse( wpEval( 'echo wp_json_encode( get_option( "axle_page_template_usage_switch_result" ) );' ) );
 
 test.describe( 'Theme check and template history', () => {
 	test.describe.configure( { mode: 'serial' } );
@@ -30,6 +39,7 @@ test.describe( 'Theme check and template history', () => {
 	} );
 
 	test.afterAll( () => {
+		batchSize( null );
 		removeThemes( original );
 		wp( 'post', 'delete', ...Object.values( ids ).map( String ), '--force' );
 		wp( 'option', 'delete', 'axle_page_template_usage_theme_maps' );
@@ -72,6 +82,13 @@ test.describe( 'Theme check and template history', () => {
 		expect( moves[ 0 ].batch ).toMatch( /^[a-f0-9]{32}$/ );
 		expect( moves[ 0 ].batch ).toBe( moves[ 1 ].batch );
 		expect( moves.every( ( entry ) => 1 === entry.user_id ) ).toBe( true );
+
+		// --user_id lists one user's changes, 0 for WP-CLI. WP-CLI keeps --user for itself.
+		const byAdmin = history( '--user_id=1' );
+		expect( byAdmin.map( ( entry ) => entry.source ).sort() ).toEqual( [ 'bulk_move', 'bulk_move', 'editor', 'quick_edit' ] );
+		const bySystem = history( '--user_id=0' );
+		expect( bySystem.length ).toBeGreaterThan( 0 );
+		expect( bySystem.every( ( entry ) => 0 === entry.user_id && 'cli' === entry.source ) ).toBe( true );
 	} );
 
 	test( 'a whole batch is undone from the History tab, after a confirm step', async ( { page } ) => {
@@ -189,9 +206,13 @@ test.describe( 'Theme check and template history', () => {
 
 	test( 'activating the theme moves the pages as planned, shows a notice with Undo, and Undo puts them back', async ( { page } ) => {
 		wp( 'theme', 'activate', BLOCK );
+		// The notice stays on the plugin's own screen, not on the Themes screen.
 		await page.goto( '/wp-admin/themes.php?activated=true' );
+		await expect( page.locator( '.aptu-switch-notice' ) ).toHaveCount( 0 );
+		await page.goto( REPORT );
 
 		const notice = page.locator( '.aptu-switch-notice' );
+		await expect( notice ).toHaveClass( /is-dismissible/ );
 		await expect( notice ).toContainText( 'moved 2 items to templates of APTU Block' );
 		expect( metaOf( ids.a ) ).toBe( LANDING );
 		expect( metaOf( ids.b ) ).toBe( 'default' );
@@ -215,33 +236,64 @@ test.describe( 'Theme check and template history', () => {
 		await page.goto( '/wp-admin/themes.php' );
 	} );
 
-	test( 'a switch bigger than one batch continues in the background, and the notice says so', async () => {
+	test( 'a switch from wp-admin bigger than one batch continues in the background', async ( { page } ) => {
 		const extra = [ ids.a, ids.b, ids.c, createPage( 'TCH Delta' ), createPage( 'TCH Epsilon' ) ];
 		ids.d = extra[ 3 ];
 		ids.e = extra[ 4 ];
 		extra.forEach( ( id ) => setMeta( id, GONE ) );
 		wp( 'axle-page-template-usage', 'set-mapping', BLOCK, GONE, LANDING );
 
+		batchSize( 2 );
 		wp( 'theme', 'activate', BLOCK );
-		// The first command after the switch moves the first batch. Two per request here.
-		wp( '--exec=WP_CLI::add_wp_hook( "plugins_loaded", function () { add_filter( "axle_page_template_usage_switch_batch_size", function () { return 2; } ); } );', 'option', 'get', 'blogname' );
-		const state = () => JSON.parse( wpEval( 'echo wp_json_encode( get_option( "axle_page_template_usage_switch_result" ) );' ) );
-		expect( state() ).toMatchObject( { moved: 2, remaining: 3 } );
+		// Core runs the plan on the next request, here a wp-admin page as after a click on Activate. Two per request.
+		await page.goto( '/wp-admin/' );
+		expect( switchState() ).toMatchObject( { moved: 2, remaining: 3 } );
 		expect( wp( 'cron', 'event', 'list', '--format=csv' ) ).toContain( 'axle_page_template_usage_continue_switch' );
 
 		wp( 'cron', 'event', 'run', 'axle_page_template_usage_continue_switch' );
-		expect( state() ).toMatchObject( { moved: 5, remaining: 0 } );
+		expect( switchState() ).toMatchObject( { moved: 5, remaining: 0 } );
 		expect( extra.map( metaOf ) ).toEqual( Array( 5 ).fill( LANDING ) );
 		expect( new Set( history( '--source=theme_switch', '--limit=100' ).slice( 0, 5 ).map( ( entry ) => entry.batch ) ).size ).toBe( 1 );
 
-		const batch = state().batch;
+		const batch = switchState().batch;
 		expect( wp( 'axle-page-template-usage', 'undo-batch', batch ) ).toContain( 'Undone 5 change(s)' );
 		expect( extra.map( metaOf ) ).toEqual( Array( 5 ).fill( GONE ) );
-		wp( 'axle-page-template-usage', 'undo-batch', batch ).includes( 'Undone 0' );
 
+		batchSize( null );
 		wp( 'theme', 'activate', original );
 		wp( 'option', 'delete', 'axle_page_template_usage_switch_result' );
 		extra.forEach( ( id ) => setMeta( id, 'default' ) );
+	} );
+
+	test( 'the documented deploy, wp theme activate then apply-mapping, moves everything once as one batch and succeeds', () => {
+		const lost = [ ids.a, ids.b, ids.c ];
+		lost.forEach( ( id ) => setMeta( id, GONE ) );
+		// The block theme does not have this one either, so the catch-all takes it.
+		setMeta( ids.plain, NO_TITLE );
+		// The catch-all first, then a specific choice: the specific one still wins for its pages.
+		wp( 'axle-page-template-usage', 'set-mapping', BLOCK, 'missing', 'default' );
+		wp( 'axle-page-template-usage', 'set-mapping', BLOCK, GONE, LANDING );
+
+		wp( 'theme', 'activate', BLOCK );
+		// Core runs the plan on the first request after the switch: this command. A small batch size must not split it.
+		const output = wp( '--exec=WP_CLI::add_wp_hook( "plugins_loaded", function () { add_filter( "axle_page_template_usage_switch_batch_size", function () { return 2; } ); } );', 'axle-page-template-usage', 'apply-mapping' );
+		expect( output ).toMatch( /moved 4 item/i );
+
+		expect( lost.map( metaOf ) ).toEqual( Array( 3 ).fill( LANDING ) );
+		expect( metaOf( ids.plain ) ).toBe( 'default' );
+		const moves = history( '--source=theme_switch', '--limit=100' ).slice( 0, 4 );
+		expect( new Set( moves.map( ( entry ) => entry.batch ) ).size ).toBe( 1 );
+		expect( switchState() ).toMatchObject( { moved: 4, remaining: 0, batch: moves[ 0 ].batch } );
+		expect( wp( 'cron', 'event', 'list', '--format=csv' ) ).not.toContain( 'axle_page_template_usage_continue_switch' );
+
+		// Running it again, as a retried deploy would, reports the same run and moves nothing.
+		expect( wp( 'axle-page-template-usage', 'apply-mapping' ) ).toMatch( /already ran.*moved 4 item/i );
+		expect( history( '--source=theme_switch', '--limit=100' ).filter( ( entry ) => entry.batch === moves[ 0 ].batch ) ).toHaveLength( 4 );
+
+		expect( wp( 'axle-page-template-usage', 'undo-batch', moves[ 0 ].batch ) ).toContain( 'Undone 4 change(s)' );
+		wp( 'theme', 'activate', original );
+		wp( 'option', 'delete', 'axle_page_template_usage_switch_result' );
+		[ ...lost, ids.plain ].forEach( ( id ) => setMeta( id, 'default' ) );
 	} );
 
 	test( 'WP-CLI can run a saved plan on demand, and a filter can turn off the automatic run', async () => {
@@ -256,7 +308,8 @@ test.describe( 'Theme check and template history', () => {
 		expect( metaOf( ids.a ) ).toBe( LANDING );
 		expect( history( `--post=${ ids.a }` )[ 0 ] ).toMatchObject( { source: 'theme_switch', to: LANDING } );
 
-		expect( () => wp( 'axle-page-template-usage', 'apply-mapping' ) ).toThrow( /No plan is saved/ );
+		// The plan is used up. Running the command again reports that run instead of failing.
+		expect( wp( 'axle-page-template-usage', 'apply-mapping' ) ).toMatch( /already ran.*moved 1 item/i );
 		const entry = history( `--post=${ ids.a }` )[ 0 ];
 		expect( wp( 'axle-page-template-usage', 'undo', String( entry.id ) ) ).toContain( 'Undone.' );
 		expect( metaOf( ids.a ) ).toBe( GONE );
@@ -264,7 +317,22 @@ test.describe( 'Theme check and template history', () => {
 
 		wp( 'theme', 'activate', original );
 		wp( 'option', 'delete', 'axle_page_template_usage_switch_result' );
+		// With no plan and no earlier run, there is nothing to report.
+		expect( () => wp( 'axle-page-template-usage', 'apply-mapping' ) ).toThrow( /No plan is saved/ );
 		setMeta( ids.a, 'default' );
+	} );
+
+	test( 'the plan of a theme that is deleted goes with it', () => {
+		setMeta( ids.b, GONE );
+		wp( 'axle-page-template-usage', 'set-mapping', CLASSIC, GONE, 'default' );
+		expect( wp( 'option', 'get', 'axle_page_template_usage_theme_maps', '--format=json' ) ).toContain( CLASSIC );
+
+		wp( 'theme', 'delete', CLASSIC );
+		// Installed again later, the theme must not move pages on a plan made long before.
+		expect( wp( 'option', 'get', 'axle_page_template_usage_theme_maps', '--format=json' ) ).not.toContain( CLASSIC );
+
+		createThemes();
+		setMeta( ids.b, 'default' );
 	} );
 
 	test( 'a plan only accepts templates the theme has, and checking the active theme is refused', () => {
@@ -303,7 +371,7 @@ test.describe( 'Theme check and template history', () => {
 		[ ids.a, ids.b, ids.c ].forEach( ( id ) => setMeta( id, 'default' ) );
 	} );
 
-	test( 'abilities: an agent can check a theme and read the history', async ( { rest } ) => {
+	test( 'abilities: an agent can check a theme, and cannot move items or read the history', async ( { rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		setMeta( ids.a, NO_TITLE );
 		const path = ( name ) => `/wp-abilities/v1/abilities/axle-page-template-usage/${ name }/run`;
@@ -316,18 +384,12 @@ test.describe( 'Theme check and template history', () => {
 		const active = await rest( 'GET', `${ path( 'check-theme' ) }?input[theme]=${ original }` );
 		expect( active.body.code ).toBe( 'axle_page_template_usage_active_theme' );
 
-		const log = await rest( 'GET', `${ path( 'get-history' ) }?input[post_id]=${ ids.a }&input[limit]=5` );
-		expect( log.status ).toBe( 200 );
-		expect( log.body.entries[ 0 ] ).toMatchObject( { post_id: ids.a, to: NO_TITLE, undoable: true } );
-
-		// A move from an ability is recorded as one.
-		setMeta( ids.b, GONE );
-		const moved = await rest( 'POST', path( 'reassign' ), { input: { from: GONE, to: NO_TITLE } } );
-		expect( moved.body ).toMatchObject( { moved: 1 } );
-		const abilityLog = await rest( 'GET', `${ path( 'get-history' ) }?input[batch]=${ moved.body.batch }` );
-		expect( abilityLog.body.entries ).toHaveLength( 1 );
-		expect( abilityLog.body.entries[ 0 ] ).toMatchObject( { source: 'ability', post_id: ids.b } );
-		[ ids.a, ids.b ].forEach( ( id ) => setMeta( id, 'default' ) );
+		// Moving items and the history (who changed what) are not abilities: they stay in wp-admin and WP-CLI.
+		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=axle-page-template-usage' );
+		const names = listed.body.map( ( ability ) => ability.name );
+		expect( names ).not.toContain( 'axle-page-template-usage/reassign' );
+		expect( names ).not.toContain( 'axle-page-template-usage/get-history' );
+		[ ids.a ].forEach( ( id ) => setMeta( id, 'default' ) );
 	} );
 
 	test( 'the history stays within its cap, and privacy export, erase and policy text cover the user ID', async ( { page } ) => {

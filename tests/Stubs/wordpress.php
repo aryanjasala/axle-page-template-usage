@@ -107,8 +107,21 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 			$this->params = $params;
 		}
 
+		/** @var string */
+		public $method = 'GET';
+		/** @var string */
+		public $route = '';
+
 		public function get_param( $key ) {
 			return $this->params[ $key ] ?? null;
+		}
+
+		public function get_method() {
+			return $this->method;
+		}
+
+		public function get_route() {
+			return $this->route;
 		}
 	}
 }
@@ -131,6 +144,10 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
 
 		public function set_data( $data ) {
 			$this->data = $data;
+		}
+
+		public function is_error() {
+			return false;
 		}
 	}
 }

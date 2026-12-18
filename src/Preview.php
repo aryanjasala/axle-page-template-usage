@@ -115,7 +115,7 @@ final class Preview implements Service {
 	 * Whether the current user may preview a page.
 	 *
 	 * Needs access to the post type (see ReportPage::can_access()), and the
-	 * right to edit this page.
+	 * right to edit this page. Never the posts page: WordPress ignores its template.
 	 *
 	 * @param int $post_id Page.
 	 * @return bool
@@ -123,6 +123,11 @@ final class Preview implements Service {
 	public static function can_preview( int $post_id ): bool {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post || ! ReportPage::can_access( $post->post_type ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		// WordPress shows the posts page as the blog, in the blog's template, and never reads its own.
+		if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $post_id ) {
 			return false;
 		}
 
@@ -178,13 +183,11 @@ final class Preview implements Service {
 	 */
 	public function maybe_start(): void {
 		// The signed token is checked below, once the page and template are known.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		if ( ! isset( $_GET[ self::ARG ], $_GET[ self::TOKEN_ARG ] ) || is_admin() || ! is_singular() ) {
+		if ( ! Request::has( self::ARG ) || ! Request::has( self::TOKEN_ARG ) || is_admin() || ! is_singular() ) {
 			return;
 		}
-		$template = sanitize_text_field( wp_unslash( $_GET[ self::ARG ] ) );
-		$token    = sanitize_text_field( wp_unslash( $_GET[ self::TOKEN_ARG ] ) );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$template = Request::text( self::ARG );
+		$token    = Request::text( self::TOKEN_ARG );
 
 		$post_id = (int) get_queried_object_id();
 		$post    = $post_id ? get_post( $post_id ) : null;
@@ -246,7 +249,7 @@ final class Preview implements Service {
 	 */
 	public function enqueue(): void {
 		AxleUi::enqueue_front();
-		wp_enqueue_style( 'axle-page-template-usage-preview', plugins_url( 'assets/preview.css', PLUGIN_FILE ), array( 'axle-front' ), VERSION );
+		wp_enqueue_style( 'axle-page-template-usage-preview', plugins_url( 'assets/preview.css', PLUGIN_FILE ), array( AxleUi::HANDLE . '-front' ), VERSION );
 	}
 
 	/**
@@ -358,12 +361,11 @@ final class Preview implements Service {
 	 * The link needs its own signed token, so the select posts here and gets the URL back.
 	 */
 	public function handle_switch(): void {
-		// A GET request: the nonce in the query is checked right below.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$post_id  = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
-		$template = isset( $_GET['template'] ) ? sanitize_text_field( wp_unslash( $_GET['template'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		// A GET request: the nonce in the query is tied to the page, and checked before anything else.
+		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
 		check_admin_referer( self::SWITCH . $post_id );
+
+		$template = isset( $_GET['template'] ) ? sanitize_text_field( wp_unslash( $_GET['template'] ) ) : '';
 
 		$url = $this->url( $post_id, $template );
 		if ( '' === $url ) {
@@ -386,7 +388,7 @@ final class Preview implements Service {
 	 * Saves the previewed template on the page, as a change in the history.
 	 */
 	public function handle_use(): void {
-		$post_id = isset( $_POST['post'] ) ? absint( $_POST['post'] ) : 0;
+		$post_id = isset( $_POST['post'] ) ? absint( wp_unslash( $_POST['post'] ) ) : 0;
 		check_admin_referer( self::ACTION . $post_id );
 
 		$template = isset( $_POST['template'] ) ? sanitize_text_field( wp_unslash( $_POST['template'] ) ) : '';

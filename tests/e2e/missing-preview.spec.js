@@ -70,13 +70,13 @@ test.describe( 'Missing templates', () => {
 
 	test( 'the Missing tab lists it with a suggestion, previews the move and moves it with an Undo', async ( { page } ) => {
 		await page.goto( MISSING );
-		await expect( page.locator( '.nav-tab-wrapper a' ).nth( 1 ) ).toHaveText( 'Missing 2' );
+		await expect( page.locator( '.nav-tab-wrapper a' ).nth( 1 ) ).toHaveText( 'Missing (2)' );
 
 		const row = page.locator( `tr[data-template="${ GONE }"]` );
 		await expect( row ).toContainText( 'No close match, so the default template' );
 		await expect( row.locator( 'time.axle-time' ) ).toHaveCount( 1 );
 
-		await row.locator( 'select[name="mv_to"]' ).selectOption( NO_TITLE );
+		await row.locator( 'select[name="aptu_mv_to"]' ).selectOption( NO_TITLE );
 		await row.getByRole( 'button', { name: 'Preview the move' } ).click();
 
 		const preview = page.locator( '.aptu-move-preview' );
@@ -110,25 +110,45 @@ test.describe( 'Missing templates', () => {
 		await page.goto( MISSING );
 		const row = page.locator( `tr[data-template="${ moved }"]` );
 		await expect( row ).toContainText( 'Same file name in another folder' );
-		await expect( row.locator( 'select[name="mv_to"]' ) ).toHaveValue( NO_TITLE );
+		await expect( row.locator( 'select[name="aptu_mv_to"]' ) ).toHaveValue( NO_TITLE );
 
 		wp( 'post', 'meta', 'update', String( ids.b ), '_wp_page_template', GONE );
 	} );
 
-	test( 'the dashboard notice can be dismissed, and Site Health reports the problem', async ( { page } ) => {
+	test( 'the notice shows on the plugin screen only and can be dismissed, and Site Health reports the problem', async ( { page } ) => {
 		quietly( 'axle-page-template-usage', 'missing' );
-		await page.goto( '/wp-admin/index.php' );
+		wpEval( "delete_user_meta( 1, 'axle_page_template_usage_missing_dismissed' );" );
+
+		// Not on core screens.
+		for ( const screen of [ '/wp-admin/index.php', '/wp-admin/themes.php', '/wp-admin/plugins.php' ] ) {
+			await page.goto( screen );
+			await expect( page.locator( '.aptu-missing-alert' ) ).toHaveCount( 0 );
+		}
+
+		await page.goto( REPORT );
 		const notice = page.locator( '.aptu-missing-alert' );
 		await expect( notice ).toContainText( '2 items use a template the theme no longer has' );
+		await expect( notice ).toHaveClass( /is-dismissible/ );
 		await expect( notice.getByRole( 'link', { name: 'Review the missing templates' } ) ).toHaveAttribute( 'href', /tab=missing/ );
 
 		const health = JSON.parse( wpEval( "wp_set_current_user( 1 ); echo wp_json_encode( ( new AryanX\\Axle\\PageTemplateUsage\\Health( AryanX\\Axle\\PageTemplateUsage\\Plugin::instance()->missing() ) )->run() );" ) );
 		expect( health.status ).toBe( 'recommended' );
 		expect( health.description ).toContain( GONE );
 
-		await notice.getByRole( 'link', { name: /Dismiss/ } ).click();
+		// The close button remembers the choice, like the Dismiss link.
+		const dismissed = page.waitForResponse( ( response ) => response.url().includes( 'axle_page_template_usage_dismiss_missing' ) );
+		await notice.getByRole( 'button', { name: /Dismiss this notice/ } ).click();
+		await dismissed;
 		await expect( page.locator( '.aptu-missing-alert' ) ).toHaveCount( 0 );
-		await page.goto( '/wp-admin/themes.php' );
+		await page.goto( REPORT );
+		await expect( page.locator( '.aptu-missing-alert' ) ).toHaveCount( 0 );
+
+		// The Dismiss link does the same.
+		wpEval( "delete_user_meta( 1, 'axle_page_template_usage_missing_dismissed' );" );
+		await page.goto( REPORT );
+		await page.locator( '.aptu-missing-alert' ).getByRole( 'link', { name: /Dismiss until/ } ).click();
+		await expect( page.locator( '.aptu-missing-alert' ) ).toHaveCount( 0 );
+		await page.goto( REPORT );
 		await expect( page.locator( '.aptu-missing-alert' ) ).toHaveCount( 0 );
 	} );
 
@@ -244,6 +264,30 @@ test.describe( 'Preview with another template', () => {
 		expect( metaOf( ids.page ) ).toBe( 'default' );
 	} );
 
+	test( 'the posts page has no "Preview with…", since WordPress ignores its template', async ( { page } ) => {
+		const blog = createPage( 'PV Blog' );
+		const front = wp( 'option', 'get', 'show_on_front' );
+		wp( 'option', 'update', 'show_on_front', 'page' );
+		wp( 'option', 'update', 'page_for_posts', String( blog ) );
+		try {
+			await page.goto( '/wp-admin/edit.php?post_type=page' );
+			const row = page.locator( `#post-${ blog }` );
+			await row.hover();
+			await expect( row.getByRole( 'link', { name: /Template history/ } ) ).toHaveCount( 1 );
+			await expect( row.getByRole( 'link', { name: /with another template/ } ) ).toHaveCount( 0 );
+			const other = page.locator( `#post-${ ids.page }` );
+			await other.hover();
+			await expect( other.getByRole( 'link', { name: /with another template/ } ) ).toHaveCount( 1 );
+
+			await page.goto( `${ REPORT }&tab=preview&post=${ blog }` );
+			await expect( page.locator( '.aptu-preview-table' ) ).toHaveCount( 0 );
+		} finally {
+			wp( 'option', 'update', 'show_on_front', front );
+			wp( 'option', 'update', 'page_for_posts', '0' );
+			wp( 'post', 'delete', String( blog ), '--force' );
+		}
+	} );
+
 	test( 'the Close button goes back to the editor', async ( { page } ) => {
 		const url = wp( '--user=1', 'axle-page-template-usage', 'preview-url', String( ids.page ), NO_TITLE );
 		await page.goto( url );
@@ -252,7 +296,7 @@ test.describe( 'Preview with another template', () => {
 	} );
 
 	test( 'someone who can edit pages but not posts cannot preview a post, and sees no post template', async ( { browser } ) => {
-		// The CLI and the ability make links for the user given.
+		// The CLI makes links for the user given.
 		expect( wp( `--user=${ USER }`, 'axle-page-template-usage', 'preview-url', String( ids.page ), NO_TITLE ) ).toContain( 'axle_ptu_preview' );
 
 		// A link made for the admin does nothing for this user: it is signed for the admin.

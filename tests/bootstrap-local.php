@@ -29,3 +29,27 @@ if ( ! class_exists( 'WP_Post_Type' ) ) {
 		}
 	}
 }
+
+if ( ! class_exists( 'WP_Block_Patterns_Registry' ) ) {
+	/**
+	 * Enough of the pattern registry for code that reads a registered pattern's content.
+	 */
+	final class WP_Block_Patterns_Registry {
+		/** @var WP_Block_Patterns_Registry|null */
+		private static $instance = null;
+
+		/** @var array<string, array> Patterns by name, set by tests. */
+		public $registered = array();
+
+		public static function get_instance() {
+			if ( null === self::$instance ) {
+				self::$instance = new self();
+			}
+			return self::$instance;
+		}
+
+		public function get_registered( $name ) {
+			return $this->registered[ $name ] ?? null;
+		}
+	}
+}
