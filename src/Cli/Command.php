@@ -11,9 +11,11 @@ use AryanX\Axle\PageTemplateUsage\History;
 use AryanX\Axle\PageTemplateUsage\Missing;
 use AryanX\Axle\PageTemplateUsage\Preview;
 use AryanX\Axle\PageTemplateUsage\TemplateParts;
+use AryanX\Axle\PageTemplateUsage\TemplateDelete;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
 use AryanX\Axle\PageTemplateUsage\UpdateCheck;
+use AryanX\Axle\PageTemplateUsage\UsageCheck;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -72,17 +74,33 @@ final class Command {
 	private TemplateParts $parts;
 
 	/**
+	 * Check of theme folders against the templates pages use.
+	 *
+	 * @var UsageCheck
+	 */
+	private UsageCheck $usage;
+
+	/**
+	 * What deleting a template breaks.
+	 *
+	 * @var TemplateDelete
+	 */
+	private TemplateDelete $delete;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Templates          $templates   Template data.
-	 * @param ThemeCheck         $theme_check Theme check.
-	 * @param History            $history     Template history.
-	 * @param Missing|null       $missing     Finder of missing templates.
-	 * @param Preview|null       $preview     Front end preview.
-	 * @param UpdateCheck|null   $updates     Theme update check.
-	 * @param TemplateParts|null $parts       Template part usage.
+	 * @param Templates           $templates   Template data.
+	 * @param ThemeCheck          $theme_check Theme check.
+	 * @param History             $history     Template history.
+	 * @param Missing|null        $missing     Finder of missing templates.
+	 * @param Preview|null        $preview     Front end preview.
+	 * @param UpdateCheck|null    $updates     Theme update check.
+	 * @param TemplateParts|null  $parts       Template part usage.
+	 * @param UsageCheck|null     $usage       Check of theme folders against the templates pages use.
+	 * @param TemplateDelete|null $delete      What deleting a template breaks.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
@@ -90,6 +108,8 @@ final class Command {
 		$this->preview     = $preview ?? new Preview( $templates );
 		$this->updates     = $updates ?? new UpdateCheck( $templates, $theme_check );
 		$this->parts       = $parts ?? new TemplateParts( $templates );
+		$this->usage       = $usage ?? new UsageCheck( $templates, $theme_check );
+		$this->delete      = $delete ?? new TemplateDelete( $templates, $history );
 	}
 
 	/**
@@ -252,6 +272,137 @@ final class Command {
 		}
 
 		\WP_CLI::success( 'on' === $args[0] ? 'You get an email when a template goes missing.' : 'No email is sent.' );
+	}
+
+	/**
+	 * Prints the templates pages use, as a file a build can check a theme against.
+	 *
+	 * The manifest has template names, post types and counts, and no titles or
+	 * other content, so it is safe to keep as a build artifact. Check a theme
+	 * folder against it, on a machine with no WordPress, with
+	 * bin/check-template-usage.php from the plugin repository.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--post_type=<post_type>]
+	 * : Only this post type. Default: every post type with templates.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage export-usage > usage.json
+	 *     php bin/check-template-usage.php --manifest=usage.json --theme=wp-content/themes/my-theme
+	 *
+	 * @subcommand export-usage
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function export_usage( array $args, array $assoc_args ): void {
+		unset( $args );
+		$types = isset( $assoc_args['post_type'] ) ? array( (string) $assoc_args['post_type'] ) : null;
+
+		\WP_CLI::line( (string) wp_json_encode( $this->usage->manifest( $types ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Checks theme folders against the templates pages use now.
+	 *
+	 * Reads the folders without running any theme code, the way the plugin reads
+	 * a theme update. Exits with code 1 when a template pages use is not in any
+	 * of the folders. Run it on a staging copy of the site, or use export-usage
+	 * and the standalone script when the build has no database.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <folder>...
+	 * : Theme folder to check. Give a child theme and its parent together.
+	 *
+	 * [--post_type=<post_type>]
+	 * : Only this post type. Default: every post type with templates.
+	 *
+	 * [--ignore=<template>]
+	 * : A template that is meant to go. Comma separated.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage check-folder wp-content/themes/my-theme
+	 *     wp axle-page-template-usage check-folder ../branch/my-child ../branch/my-parent --format=json
+	 *
+	 * @subcommand check-folder
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function check_folder( array $args, array $assoc_args ): void {
+		foreach ( $args as $folder ) {
+			if ( ! is_dir( (string) $folder ) ) {
+				\WP_CLI::error( 'Not a folder: ' . $folder );
+			}
+		}
+
+		$ignore  = isset( $assoc_args['ignore'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc_args['ignore'] ) ) ) : array();
+		$types   = isset( $assoc_args['post_type'] ) ? array( (string) $assoc_args['post_type'] ) : null;
+		$missing = $this->usage->missing_in( array_map( 'strval', $args ), $types, $ignore );
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $missing, array( 'post_type', 'template', 'count' ) );
+
+		if ( $missing ) {
+			\WP_CLI::halt( 1 );
+		}
+	}
+
+	/**
+	 * Lists the items that use a template, before it is deleted or after it is gone.
+	 *
+	 * A template the theme still offers breaks nothing, and shows no items. After
+	 * a template is deleted in the Site Editor, the items on it fall back to the
+	 * default layout: this lists them, and `reassign` moves them as one batch with
+	 * Undo. Counts cover every item, as WP-CLI has no user. Exits with code 1 when
+	 * items would be left on a template that is not there.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <template>
+	 * : The template, as pages store it: a file or a slug.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage template-usage landing
+	 *     wp axle-page-template-usage template-usage landing --format=json && wp axle-page-template-usage reassign landing default
+	 *
+	 * @subcommand template-usage
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function template_usage( array $args, array $assoc_args ): void {
+		$impact = $this->delete->impact( (string) $args[0], false );
+		$rows   = array();
+		foreach ( $impact['items'] as $item ) {
+			$rows[] = array(
+				'post_type' => $item['post_type'],
+				'template'  => (string) $args[0],
+				'count'     => $item['count'],
+			);
+		}
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'post_type', 'template', 'count' ) );
+
+		if ( $rows ) {
+			\WP_CLI::halt( 1 );
+		}
 	}
 
 	/**
@@ -643,7 +794,7 @@ final class Command {
 	 * : Only this post.
 	 *
 	 * [--source=<source>]
-	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
+	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, revision, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
 	 *
 	 * [--user_id=<id>]
 	 * : Only changes by this user ID. 0 for WP-CLI and other system changes. Not --user, which WP-CLI keeps for itself: it only sets who runs the command.

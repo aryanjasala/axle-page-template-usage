@@ -1,0 +1,29 @@
+# A GitHub Actions job for a theme repository: fail the pull request when it removes a
+# template that live pages use.
+#
+# On the live site (or a staging copy), save the manifest once, or on a schedule:
+#
+#     wp axle-page-template-usage export-usage > template-usage.json
+#
+# It holds template names, post types and counts only, no titles or content. Commit it,
+# or fetch it from your own storage in the first step below.
+name: Template usage
+
+on:
+  pull_request:
+
+jobs:
+  templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the checker
+        run: git clone --depth 1 --branch main https://github.com/aryanjasala/axle-page-template-usage.git "$RUNNER_TEMP/aptu"
+
+      - name: Check the theme against the templates pages use
+        run: >
+          php "$RUNNER_TEMP/aptu/bin/check-template-usage.php"
+          --manifest=template-usage.json
+          --theme=wp-content/themes/my-theme
+          --format=github

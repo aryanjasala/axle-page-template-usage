@@ -46,6 +46,9 @@ WordPress lets you pick a template for each page but never shows which one is in
 - Counts only for what you can see: a role that cannot read private pages gets counts and titles without them
 - Check a theme before switching: lists every page that would lose its template under an installed theme, lets you choose what to use instead, and applies the plan when the theme is activated, with an **Undo**
 - Template history: every template change with who, when and where it came from, filters, a link per page, and undo for one change or a whole batch
+- **Restoring a revision brings back its template**: the template is saved with each revision, restored with the content as one history entry with an **Undo**, and shown as a **Template** row on the revisions compare screen
+- **Deleting a template says what it breaks**: in the Site Editor a snackbar says how many pages still used it, with **Move to Default** (one batch, with **Undo**) and a link to restore it when Axle Trash is active. The same answer over REST and WP-CLI
+- **Fail a build that removes a template pages use**: `export-usage` saves the template names and counts of the live site, and `bin/check-template-usage.php` checks a theme folder against them with no WordPress and exits with code 1 when a template pages use is gone
 - Classic themes (PHP templates, `Template Post Type`) and block themes (`theme.json` and Site Editor templates)
 - No settings. The history keeps the latest 10,000 changes (and deletes entries after a year), and the privacy tools cover it
 
@@ -97,6 +100,20 @@ wp axle-page-template-usage check-update
 wp axle-page-template-usage plan-update twentytwentyfive templates/landing.php default
 ```
 
+Fail a theme change in CI when it removes a template pages use (exit code 1), with no WordPress on the build machine:
+
+```sh
+wp axle-page-template-usage export-usage > usage.json
+php bin/check-template-usage.php --manifest=usage.json --theme=wp-content/themes/my-theme
+```
+
+After a template was deleted in the Site Editor, list the pages left on it and move them (one batch, with Undo):
+
+```sh
+wp axle-page-template-usage template-usage landing
+wp axle-page-template-usage reassign landing default
+```
+
 ## Screenshots
 
 <table>
@@ -106,7 +123,18 @@ wp axle-page-template-usage plan-update twentytwentyfive templates/landing.php d
   </tr>
   <tr>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Appearance > Template Usage: every template and how many pages use it"><br><sub>Appearance > Template Usage: every template and how many pages use it</sub></td>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-8.png" alt="Template parts and the pages and posts that show each one"><br><sub>Template parts and the pages and posts that show each one</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The Missing tab, with the closest template for each missing one"><br><sub>The Missing tab, with the closest template for each missing one</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="The History tab, with Undo for one change or a whole batch"><br><sub>The History tab, with Undo for one change or a whole batch</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="The preview bar on the front end, with a select to try the next template"><br><sub>The preview bar on the front end, with a select to try the next template</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-7.png" alt="Which pages lose their template under a theme update, on the Check a theme tab"><br><sub>Which pages lose their template under a theme update, on the Check a theme tab</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-8.png" alt="Template parts and the pages and posts that show each one, with a part the theme no longer has"><br><sub>Template parts and the pages and posts that show each one, with a part the theme no longer has</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-9.png" alt="The "Where it shows" panel next to a template part in the Site Editor"><br><sub>The "Where it shows" panel next to a template part in the Site Editor</sub></td>
   </tr>
 </table>
 
@@ -135,6 +163,10 @@ src/
 ├── Missing.php              scans for lost templates, suggestions, the email
 ├── Preview.php              front end preview with another template
 ├── TemplateParts.php        which template each item shows, the parts in each template, counts
+├── Revisions.php            the template in page revisions, restored with the content
+├── TemplateDelete.php       what deleting a template breaks, the move and its undo
+├── UsageManifest.php        the manifest of templates pages use, and the check against a folder
+├── UsageCheck.php           builds the manifest from the site, checks theme folders
 ├── Health.php               Site Health tests
 ├── Privacy.php              exporter, eraser, policy text
 ├── Abilities.php            read-only abilities for the Abilities API and MCP
@@ -150,7 +182,8 @@ src/
 │   ├── UpdatePanel.php      "Which pages lose their template?" for a waiting theme update
 │   └── HistoryTab.php       History tab, undo handlers
 └── Cli/Command.php          wp axle-page-template-usage
-assets/admin.css, admin.js, preview.css, parts-panel.js
+assets/admin.css, admin.js, preview.css, parts-panel.js, template-delete.js
+bin/check-template-usage.php    deploy check that needs no WordPress
 uninstall.php
 tests/
 ├── Unit/                    PHPUnit
@@ -177,13 +210,13 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-license-tracker/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle License Tracker](https://github.com/aryanjasala/axle-license-tracker) | See which premium plugins are licensed, which lapsed and stopped getting updates, and what renews when |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-review/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Review](https://github.com/aryanjasala/axle-review) | Share drafts through private links, collect outside feedback as block Notes, and know when an approval is out of date |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
-| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, see the diff, reset them, send them to Git, move them to another site or lock them |
+| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 
