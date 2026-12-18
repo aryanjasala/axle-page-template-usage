@@ -22,7 +22,7 @@ final class TemplateDeleteTest extends TestCase {
 	 *
 	 * @var string[]
 	 */
-	private $caps = array( 'edit_pages', 'edit_posts' );
+	private $caps = array( 'edit_pages', 'edit_posts', 'edit_others_pages', 'read_private_pages', 'edit_others_posts', 'read_private_posts' );
 
 	/**
 	 * Templates the theme offers for pages.
@@ -61,7 +61,8 @@ final class TemplateDeleteTest extends TestCase {
 				return in_array( $cap, $this->caps, true );
 			}
 		);
-		Functions\when( 'get_current_user_id' )->justReturn( 0 );
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
+		Functions\when( 'wp_cache_set' )->justReturn( true );
 		Functions\when( 'admin_url' )->alias(
 			static function ( $path = '' ) {
 				return 'https://example.test/wp-admin/' . $path;
@@ -107,7 +108,7 @@ final class TemplateDeleteTest extends TestCase {
 	}
 
 	public function test_post_types_the_person_cannot_edit_are_left_out(): void {
-		$this->caps = array( 'edit_pages' );
+		$this->caps = array( 'edit_pages', 'edit_others_pages', 'read_private_pages', 'edit_others_posts', 'read_private_posts' );
 
 		$impact = $this->delete->impact( 'aptu-gone' );
 
@@ -167,7 +168,7 @@ final class TemplateDeleteTest extends TestCase {
 	}
 
 	public function test_a_person_without_the_capability_gets_the_plain_response(): void {
-		$this->caps      = array( 'edit_posts' );
+		$this->caps      = array( 'edit_posts', 'edit_others_pages', 'read_private_pages', 'edit_others_posts', 'read_private_posts' );
 		$request         = new \WP_REST_Request();
 		$request->method = 'DELETE';
 		$request->route  = '/wp/v2/templates/twentytwentyfive//aptu-gone';

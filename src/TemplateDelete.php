@@ -82,16 +82,18 @@ final class TemplateDelete implements Service {
 	 * nothing: pages keep using it. Counts leave out post types and items the
 	 * current user may not see.
 	 *
-	 * @param string $slug Template slug, as pages store it.
+	 * @param string $slug   Template slug, as pages store it.
+	 * @param bool   $scoped Count only the post types the current user can edit. Cron and WP-CLI have no user and see every post type.
 	 * @return array<string, mixed> slug, total, items (post_type, label, count) and restore_url.
 	 */
-	public function impact( string $slug ): array {
-		$items = array();
-		$total = 0;
+	public function impact( string $slug, bool $scoped = true ): array {
+		$items  = array();
+		$total  = 0;
+		$scoped = $scoped && 0 !== get_current_user_id();
 		if ( '' !== $slug && ! $this->templates->is_default( $slug ) ) {
 			foreach ( $this->templates->get_post_types() as $object ) {
 				$type = (string) $object->name;
-				if ( ! ReportPage::can_access( $type ) || isset( $this->templates->get_templates( $type )[ $slug ] ) ) {
+				if ( ( $scoped && ! ReportPage::can_access( $type ) ) || isset( $this->templates->get_templates( $type )[ $slug ] ) ) {
 					continue;
 				}
 

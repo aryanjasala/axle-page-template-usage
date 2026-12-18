@@ -388,7 +388,7 @@ final class Command {
 	 * @param array $assoc_args Named arguments.
 	 */
 	public function template_usage( array $args, array $assoc_args ): void {
-		$impact = $this->delete->impact( (string) $args[0] );
+		$impact = $this->delete->impact( (string) $args[0], false );
 		$rows   = array();
 		foreach ( $impact['items'] as $item ) {
 			$rows[] = array(

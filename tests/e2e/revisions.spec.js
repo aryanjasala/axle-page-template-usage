@@ -56,6 +56,7 @@ test.describe( 'Revisions keep the template', () => {
 		const [ from, to ] = page.revisions;
 		const names = JSON.parse(
 			wpEval( `
+				require_once ABSPATH . 'wp-admin/includes/revision.php';
 				$rows = wp_get_revision_ui_diff( ${ page.id }, ${ from }, ${ to } );
 				echo wp_json_encode( array_map( static function ( $row ) { return array( $row['id'], wp_strip_all_tags( $row['diff'] ) ); }, $rows ) );
 			` )
