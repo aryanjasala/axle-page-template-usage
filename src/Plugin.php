@@ -184,6 +184,7 @@ final class Plugin {
 			$this->updates,
 			$update_panel,
 			new Privacy( $this->history ),
+			new Revisions( $this->templates ),
 			new ListColumn( $this->templates ),
 			$this->missing,
 			$this->preview,

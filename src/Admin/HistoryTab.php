@@ -72,6 +72,7 @@ final class HistoryTab implements Service {
 			'cli'          => __( 'WP-CLI', 'axle-page-template-usage' ),
 			'ability'      => __( 'Ability', 'axle-page-template-usage' ),
 			'preview'      => __( 'Preview', 'axle-page-template-usage' ),
+			'revision'     => __( 'Revision restore', 'axle-page-template-usage' ),
 			'undo'         => __( 'Undo', 'axle-page-template-usage' ),
 			'other'        => __( 'Other', 'axle-page-template-usage' ),
 		);

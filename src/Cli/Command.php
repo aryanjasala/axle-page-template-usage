@@ -643,7 +643,7 @@ final class Command {
 	 * : Only this post.
 	 *
 	 * [--source=<source>]
-	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
+	 * : editor, quick_edit, bulk_move, theme_switch, theme_update, cli, preview, revision, undo or other. `ability` finds moves made by an ability in 3.2.0 and earlier.
 	 *
 	 * [--user_id=<id>]
 	 * : Only changes by this user ID. 0 for WP-CLI and other system changes. Not --user, which WP-CLI keeps for itself: it only sets who runs the command.
