@@ -14,6 +14,7 @@ use AryanX\Axle\PageTemplateUsage\TemplateParts;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
 use AryanX\Axle\PageTemplateUsage\UpdateCheck;
+use AryanX\Axle\PageTemplateUsage\UsageCheck;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -72,6 +73,13 @@ final class Command {
 	private TemplateParts $parts;
 
 	/**
+	 * Check of theme folders against the templates pages use.
+	 *
+	 * @var UsageCheck
+	 */
+	private UsageCheck $usage;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Templates          $templates   Template data.
@@ -81,8 +89,9 @@ final class Command {
 	 * @param Preview|null       $preview     Front end preview.
 	 * @param UpdateCheck|null   $updates     Theme update check.
 	 * @param TemplateParts|null $parts       Template part usage.
+	 * @param UsageCheck|null    $usage       Check of theme folders against the templates pages use.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
@@ -90,6 +99,7 @@ final class Command {
 		$this->preview     = $preview ?? new Preview( $templates );
 		$this->updates     = $updates ?? new UpdateCheck( $templates, $theme_check );
 		$this->parts       = $parts ?? new TemplateParts( $templates );
+		$this->usage       = $usage ?? new UsageCheck( $templates, $theme_check );
 	}
 
 	/**
@@ -252,6 +262,89 @@ final class Command {
 		}
 
 		\WP_CLI::success( 'on' === $args[0] ? 'You get an email when a template goes missing.' : 'No email is sent.' );
+	}
+
+	/**
+	 * Prints the templates pages use, as a file a build can check a theme against.
+	 *
+	 * The manifest has template names, post types and counts, and no titles or
+	 * other content, so it is safe to keep as a build artifact. Check a theme
+	 * folder against it, on a machine with no WordPress, with
+	 * bin/check-template-usage.php from the plugin repository.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--post_type=<post_type>]
+	 * : Only this post type. Default: every post type with templates.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage export-usage > usage.json
+	 *     php bin/check-template-usage.php --manifest=usage.json --theme=wp-content/themes/my-theme
+	 *
+	 * @subcommand export-usage
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function export_usage( array $args, array $assoc_args ): void {
+		unset( $args );
+		$types = isset( $assoc_args['post_type'] ) ? array( (string) $assoc_args['post_type'] ) : null;
+
+		\WP_CLI::line( (string) wp_json_encode( $this->usage->manifest( $types ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Checks theme folders against the templates pages use now.
+	 *
+	 * Reads the folders without running any theme code, the way the plugin reads
+	 * a theme update. Exits with code 1 when a template pages use is not in any
+	 * of the folders. Run it on a staging copy of the site, or use export-usage
+	 * and the standalone script when the build has no database.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <folder>...
+	 * : Theme folder to check. Give a child theme and its parent together.
+	 *
+	 * [--post_type=<post_type>]
+	 * : Only this post type. Default: every post type with templates.
+	 *
+	 * [--ignore=<template>]
+	 * : A template that is meant to go. Comma separated.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage check-folder wp-content/themes/my-theme
+	 *     wp axle-page-template-usage check-folder ../branch/my-child ../branch/my-parent --format=json
+	 *
+	 * @subcommand check-folder
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function check_folder( array $args, array $assoc_args ): void {
+		foreach ( $args as $folder ) {
+			if ( ! is_dir( (string) $folder ) ) {
+				\WP_CLI::error( 'Not a folder: ' . $folder );
+			}
+		}
+
+		$ignore  = isset( $assoc_args['ignore'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc_args['ignore'] ) ) ) : array();
+		$types   = isset( $assoc_args['post_type'] ) ? array( (string) $assoc_args['post_type'] ) : null;
+		$missing = $this->usage->missing_in( array_map( 'strval', $args ), $types, $ignore );
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $missing, array( 'post_type', 'template', 'count' ) );
+
+		if ( $missing ) {
+			\WP_CLI::halt( 1 );
+		}
 	}
 
 	/**
