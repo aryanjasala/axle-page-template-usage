@@ -84,4 +84,20 @@ test.describe( 'Revisions keep the template', () => {
 
 		expect( metaOf( page.id ) ).toBe( NO_TITLE );
 	} );
+
+	test( 'a revision saved before tracking adds no false Template row to the compare screen', () => {
+		const page = pageWithRevisions( NO_TITLE, NO_TITLE );
+		const [ from, to ] = page.revisions;
+		wpEval( `delete_metadata( 'post', ${ from }, '_wp_page_template' ); delete_metadata( 'post', ${ from }, '_axle_page_template_usage_tracked' ); echo 'ok';` );
+		wpEval( `delete_metadata( 'post', ${ to }, '_wp_page_template' ); delete_metadata( 'post', ${ to }, '_axle_page_template_usage_tracked' ); echo 'ok';` );
+
+		const ids = JSON.parse(
+			wpEval( `
+				require_once ABSPATH . 'wp-admin/includes/revision.php';
+				$rows = wp_get_revision_ui_diff( ${ page.id }, ${ from }, ${ page.id } );
+				echo wp_json_encode( array_map( static function ( $row ) { return $row['id']; }, $rows ) );
+			` )
+		);
+		expect( ids ).not.toContain( '_wp_page_template' );
+	} );
 } );

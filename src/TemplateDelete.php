@@ -272,6 +272,12 @@ final class TemplateDelete implements Service {
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_key',
 					),
+					'after'     => array(
+						'description'       => __( 'The next value of an earlier call, to carry on where it stopped.', 'axle-page-template-usage' ),
+						'type'              => 'integer',
+						'default'           => 0,
+						'sanitize_callback' => 'absint',
+					),
 				),
 			)
 		);
@@ -332,7 +338,7 @@ final class TemplateDelete implements Service {
 		 * @param int $limit Default 500. The Site Editor asks again while items are left.
 		 */
 		$limit  = max( 1, (int) apply_filters( 'axle_page_template_usage_template_move_limit', self::MOVE_LIMIT ) );
-		$result = $this->templates->reassign( $type, $from, (string) $request->get_param( 'to' ), $limit, true, 'bulk_move', (string) $request->get_param( 'batch' ) );
+		$result = $this->templates->reassign( $type, $from, (string) $request->get_param( 'to' ), $limit, true, 'bulk_move', (string) $request->get_param( 'batch' ), 0, (int) $request->get_param( 'after' ) );
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 400 ) );
 			return $result;
