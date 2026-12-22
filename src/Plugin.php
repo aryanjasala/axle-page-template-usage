@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage;
 
 use AryanX\Axle\PageTemplateUsage\Admin\HistoryTab;
+use AryanX\Axle\PageTemplateUsage\Admin\ImportCard;
 use AryanX\Axle\PageTemplateUsage\Admin\ListColumn;
 use AryanX\Axle\PageTemplateUsage\Admin\MissingTab;
 use AryanX\Axle\PageTemplateUsage\Admin\PartsCard;
@@ -202,6 +203,7 @@ final class Plugin {
 		$parts_card      = new PartsCard( $this->parts );
 		$this->delete    = new TemplateDelete( $this->templates, $this->history );
 		$this->import    = new ImportCheck( $this->templates, $this->history, $this->missing );
+		$import_card     = new ImportCard( $this->templates, $this->import );
 		$this->services  = array(
 			$this->history,
 			$this->templates,
@@ -216,7 +218,8 @@ final class Plugin {
 			$this->missing,
 			$this->preview,
 			new Health( $this->missing, $this->updates, $this->parts ),
-			new ReportPage( $this->templates, $theme_tab, $history_tab, $missing_tab, $preview_tab, $parts_card ),
+			new ReportPage( $this->templates, $theme_tab, $history_tab, $missing_tab, $preview_tab, $parts_card, $import_card ),
+			$import_card,
 			$theme_tab,
 			$history_tab,
 			$missing_tab,

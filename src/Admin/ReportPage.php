@@ -77,6 +77,13 @@ final class ReportPage implements Service {
 	private ?PartsCard $parts_card;
 
 	/**
+	 * The export file check card on the Check a theme tab.
+	 *
+	 * @var ImportCard|null
+	 */
+	private ?ImportCard $import_card;
+
+	/**
 	 * Sets up the report.
 	 *
 	 * @param Templates          $templates   Template data.
@@ -85,14 +92,16 @@ final class ReportPage implements Service {
 	 * @param MissingTab|null    $missing_tab The missing templates tab.
 	 * @param PreviewTab|null    $preview_tab The preview picker.
 	 * @param PartsCard|null     $parts_card  The template parts card.
+	 * @param ImportCard|null    $import_card The export file check card.
 	 */
-	public function __construct( Templates $templates, ?ThemeCheckTab $theme_tab = null, ?HistoryTab $history_tab = null, ?MissingTab $missing_tab = null, ?PreviewTab $preview_tab = null, ?PartsCard $parts_card = null ) {
+	public function __construct( Templates $templates, ?ThemeCheckTab $theme_tab = null, ?HistoryTab $history_tab = null, ?MissingTab $missing_tab = null, ?PreviewTab $preview_tab = null, ?PartsCard $parts_card = null, ?ImportCard $import_card = null ) {
 		$this->templates   = $templates;
 		$this->theme_tab   = $theme_tab;
 		$this->history_tab = $history_tab;
 		$this->missing_tab = $missing_tab;
 		$this->preview_tab = $preview_tab;
 		$this->parts_card  = $parts_card;
+		$this->import_card = $import_card;
 	}
 
 	/**
@@ -300,7 +309,7 @@ final class ReportPage implements Service {
 				array(
 					'id'      => 'theme',
 					'title'   => __( 'Check a theme', 'axle-page-template-usage' ),
-					'content' => '<p>' . esc_html__( 'Pick a theme that is installed but not active. The check lists the pages that would lose their template. Save a plan to choose a replacement for each, and the pages move when you activate the theme.', 'axle-page-template-usage' ) . '</p>',
+					'content' => '<p>' . esc_html__( 'Pick a theme that is installed but not active. The check lists the pages that would lose their template. Save a plan to choose a replacement for each, and the pages move when you activate the theme.', 'axle-page-template-usage' ) . '</p><p>' . esc_html__( 'Below it, check an export file before you import it: it lists the templates the file expects and which ones this theme lacks. Choose a replacement for each, save the plan, and the next import stores your choice. Drafts and post types without templates are left alone.', 'axle-page-template-usage' ) . '</p>',
 				),
 				array(
 					'id'      => 'history',
@@ -336,6 +345,9 @@ final class ReportPage implements Service {
 			<?php
 			if ( 'theme' === $tab && $this->theme_tab ) {
 				$this->theme_tab->render();
+				if ( $this->import_card ) {
+					$this->import_card->render();
+				}
 			} elseif ( 'history' === $tab && $this->history_tab ) {
 				$this->history_tab->render();
 			} elseif ( 'missing' === $tab && $this->missing_tab ) {
