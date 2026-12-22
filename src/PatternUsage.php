@@ -182,10 +182,11 @@ final class PatternUsage implements Service {
 		$comma   = '%' . $wpdb->esc_like( '"ref":' . $ref . ',' ) . '%';
 
 		// A search of post content by a number, run only when someone opens a pattern or deletes one, and cached with the posts cache.
+		// The types and statuses that do not count are left out here, so they never use up the rows and hide a real place.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT ID, post_type FROM {$wpdb->posts} WHERE post_content LIKE %s OR post_content LIKE %s ORDER BY ID LIMIT %d",
+				"SELECT ID, post_type FROM {$wpdb->posts} WHERE ( post_content LIKE %s OR post_content LIKE %s ) AND post_status NOT IN ( 'trash', 'auto-draft' ) AND post_type NOT IN ( 'revision', 'nav_menu_item', 'wp_global_styles', 'customize_changeset', 'oembed_cache' ) ORDER BY ID LIMIT %d",
 				$closing,
 				$comma,
 				$limit + 50

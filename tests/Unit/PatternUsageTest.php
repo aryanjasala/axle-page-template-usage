@@ -122,6 +122,15 @@ final class PatternUsageTest extends TestCase {
 		$this->assertCount( 2, $this->db->queries, 'A pattern that points back at the first one is not followed again.' );
 	}
 
+	public function test_the_lookup_leaves_out_the_trash_and_revisions_in_the_query(): void {
+		$this->queue();
+
+		$this->patterns->find( 5 );
+
+		$this->assertStringContainsString( "post_status NOT IN ( 'trash', 'auto-draft' )", $this->db->queries[0] );
+		$this->assertStringContainsString( "post_type NOT IN ( 'revision'", $this->db->queries[0] );
+	}
+
 	public function test_a_person_only_counts_what_they_may_read(): void {
 		$this->queue();
 		Functions\when( 'current_user_can' )->alias(
