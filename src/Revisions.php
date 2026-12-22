@@ -125,7 +125,9 @@ final class Revisions implements Service {
 
 		if ( '' === $value ) {
 			// Saved before tracking: the template is unknown, so show the page's own and the compare screen adds no false row.
-			return $this->templates->get_name( $type, (string) get_post_meta( (int) $revision->post_parent, Templates::META_KEY, true ) ) ?? '';
+			$current = (string) get_post_meta( (int) $revision->post_parent, Templates::META_KEY, true );
+
+			return $this->templates->get_name( $type, $current ) ?? $current;
 		}
 
 		return $this->templates->get_name( $type, $value ) ?? $value;
