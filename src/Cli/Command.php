@@ -10,6 +10,7 @@ namespace AryanX\Axle\PageTemplateUsage\Cli;
 use AryanX\Axle\PageTemplateUsage\History;
 use AryanX\Axle\PageTemplateUsage\ImportCheck;
 use AryanX\Axle\PageTemplateUsage\Missing;
+use AryanX\Axle\PageTemplateUsage\PatternUsage;
 use AryanX\Axle\PageTemplateUsage\Preview;
 use AryanX\Axle\PageTemplateUsage\TemplateParts;
 use AryanX\Axle\PageTemplateUsage\TemplateDelete;
@@ -96,6 +97,13 @@ final class Command {
 	private ImportCheck $import;
 
 	/**
+	 * Where a synced pattern is used.
+	 *
+	 * @var PatternUsage
+	 */
+	private PatternUsage $patterns;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Templates           $templates   Template data.
@@ -108,8 +116,9 @@ final class Command {
 	 * @param UsageCheck|null     $usage       Check of theme folders against the templates pages use.
 	 * @param TemplateDelete|null $delete      What deleting a template breaks.
 	 * @param ImportCheck|null    $import      Check of an export file before it is imported.
+	 * @param PatternUsage|null   $patterns    Where a synced pattern is used.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null, ?ImportCheck $import = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null, ?ImportCheck $import = null, ?PatternUsage $patterns = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
@@ -120,6 +129,7 @@ final class Command {
 		$this->usage       = $usage ?? new UsageCheck( $templates, $theme_check );
 		$this->delete      = $delete ?? new TemplateDelete( $templates, $history );
 		$this->import      = $import ?? new ImportCheck( $templates, $history, $this->missing );
+		$this->patterns    = $patterns ?? new PatternUsage();
 	}
 
 	/**
@@ -1060,5 +1070,82 @@ final class Command {
 		}
 
 		\WP_CLI\Utils\format_items( 'table', $rows, array( 'post_type', 'template', 'use' ) );
+	}
+
+	/**
+	 * Lists where a synced pattern is used: pages, posts, templates, template parts and other patterns.
+	 *
+	 * Patterns inside patterns are followed, so a page that shows the pattern through another one is
+	 * listed too. WP-CLI has no user, so every item counts. Templates and parts saved in the Site Editor
+	 * are listed; the files of the theme are not searched. Exits with code 1 when `--fail-if-used`
+	 * is given and anything shows the pattern, so a deploy can stop before a pattern goes away.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <pattern>
+	 * : The synced pattern: its ID or its slug.
+	 *
+	 * [--fail-if-used]
+	 * : Exit with code 1 when any place shows the pattern.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage pattern-usage 42
+	 *     wp axle-page-template-usage pattern-usage call-to-action --fail-if-used
+	 *
+	 * @subcommand pattern-usage
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function pattern_usage( array $args, array $assoc_args ): void {
+		$id = ctype_digit( (string) $args[0] ) ? (int) $args[0] : 0;
+		if ( ! $id ) {
+			$post = get_page_by_path( (string) $args[0], OBJECT, 'wp_block' );
+			$id   = $post instanceof \WP_Post ? $post->ID : 0;
+		}
+
+		$pattern = $id ? get_post( $id ) : null;
+		if ( ! $pattern instanceof \WP_Post || 'wp_block' !== $pattern->post_type ) {
+			\WP_CLI::error( 'That is not a synced pattern.' );
+		}
+
+		$found = $this->patterns->find( $id );
+		$rows  = array();
+		foreach ( $found['items'] as $type => $ids ) {
+			$rows[] = array(
+				'kind'  => (string) $type,
+				'count' => count( $ids ),
+				'ids'   => implode( ',', $ids ),
+			);
+		}
+		foreach ( array(
+			'template'      => $found['templates'],
+			'template_part' => $found['parts'],
+			'pattern'       => $found['patterns'],
+		) as $kind => $ids ) {
+			if ( $ids ) {
+				$rows[] = array(
+					'kind'  => $kind,
+					'count' => count( $ids ),
+					'ids'   => implode( ',', $ids ),
+				);
+			}
+		}
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'kind', 'count', 'ids' ) );
+		if ( $found['truncated'] ) {
+			\WP_CLI::warning( 'The list was cut short. There may be more.' );
+		}
+
+		if ( $rows && ! empty( $assoc_args['fail-if-used'] ) ) {
+			\WP_CLI::halt( 1 );
+		}
 	}
 }
