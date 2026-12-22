@@ -120,8 +120,12 @@ final class RevisionsTest extends TestCase {
 
 		$this->assertSame( 'Wide', $this->revisions->display( 'page-wide', '_wp_page_template', $tracked ) );
 		$this->assertSame( 'Default', $this->revisions->display( '', '_wp_page_template', $tracked ) );
-		$this->assertSame( '', $this->revisions->display( '', '_wp_page_template', $untracked ), 'Saved before tracking: unknown.' );
+		$this->assertSame( 'Default', $this->revisions->display( '', '_wp_page_template', $untracked ), 'Saved before tracking: the page has no template either, so no row.' );
+		$this->meta[5] = array( '_wp_page_template' => 'page-wide' );
+		$this->assertSame( 'Wide', $this->revisions->display( '', '_wp_page_template', $untracked ), 'Saved before tracking: unknown, so it shows the page own template and the compare screen adds no false row.' );
 		$this->assertSame( 'gone.php', $this->revisions->display( 'gone.php', '_wp_page_template', $tracked ), 'A template the theme lost shows its stored value.' );
+		$this->meta[5] = array( '_wp_page_template' => 'gone.php' );
+		$this->assertSame( 'gone.php', $this->revisions->display( '', '_wp_page_template', $untracked ), 'An unmarked revision of a page whose template was lost matches the page side.' );
 	}
 
 	public function test_a_new_revision_is_marked(): void {

@@ -61,17 +61,20 @@
 	 * @param {Object} item  Impact item: post_type, label, count.
 	 * @param {string} batch Batch of an earlier call.
 	 * @param {number} moved Items moved so far.
+	 * @param {number} after Where the last call stopped looking, 0 for the start.
 	 */
-	function move( slug, item, batch, moved ) {
+	function move( slug, item, batch, moved, after ) {
 		apiFetch( {
 			path: NAMESPACE + '/template-move',
 			method: 'POST',
-			data: { template: slug, post_type: item.post_type, to: 'default', batch },
+			data: { template: slug, post_type: item.post_type, to: 'default', batch, after },
 		} )
 			.then( ( result ) => {
 				const total = moved + result.moved;
-				if ( result.remaining > 0 && result.moved > 0 ) {
-					move( slug, item, result.batch || batch, total );
+				// A call can stop after looking at many items it may not edit, with none moved: carry on from where it stopped.
+				// No place to carry on from means every item was looked at, and what is left is what the person may not edit.
+				if ( result.remaining > 0 && result.next > 0 ) {
+					move( slug, item, result.batch || batch, total, result.next );
 					return;
 				}
 
@@ -100,7 +103,7 @@
 				__( 'Move %s to Default', 'axle-page-template-usage' ),
 				item.label
 			),
-			onClick: () => move( impact.slug, item, '', 0 ),
+			onClick: () => move( impact.slug, item, '', 0, 0 ),
 		} ) );
 
 		if ( impact.restore_url ) {

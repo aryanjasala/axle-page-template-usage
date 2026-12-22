@@ -496,7 +496,9 @@ final class Templates implements Service {
 	 *
 	 * Moves at most $limit posts, so a click in wp-admin never times out on a
 	 * site with thousands of pages. Posts the current user may not edit are
-	 * skipped when $check_user is on. WP-CLI passes no limit and no check.
+	 * skipped when $check_user is on, and they count toward a cap on posts
+	 * looked at, so a person who can edit few of them never walks the whole
+	 * table in one request. WP-CLI passes no limit and no check.
 	 *
 	 * @param string $post_type  Post type.
 	 * @param string $from       Template slug, DEFAULT_TEMPLATE or MISSING.
@@ -506,9 +508,10 @@ final class Templates implements Service {
 	 * @param string $source     Where the move comes from, for the history: bulk_move, cli or theme_switch. Empty for "other".
 	 * @param string $batch      Batch ID to record the move under, so one history entry group can undo it. Empty for a new one.
 	 * @param int    $user       User ID to record, or 0 for the current user.
-	 * @return array{moved: int, skipped: int, remaining: int, batch: string}|\WP_Error `batch` is empty when nothing is recorded.
+	 * @param int    $after      Only look at posts with a higher ID, to carry on where an earlier call stopped.
+	 * @return array{moved: int, skipped: int, remaining: int, batch: string, next: int}|\WP_Error `batch` is empty when nothing is recorded. `next` is the ID to pass as $after to carry on, or 0 when every post was looked at.
 	 */
-	public function reassign( string $post_type, string $from, string $to, int $limit = 0, bool $check_user = false, string $source = '', string $batch = '', int $user = 0 ) {
+	public function reassign( string $post_type, string $from, string $to, int $limit = 0, bool $check_user = false, string $source = '', string $batch = '', int $user = 0, int $after = 0 ) {
 		if ( ! $this->is_default( $to ) && ! isset( $this->get_templates( $post_type )[ $to ] ) ) {
 			return new \WP_Error( 'axle_page_template_usage_unknown_template', __( 'The theme does not have that template.', 'axle-page-template-usage' ) );
 		}
@@ -534,14 +537,28 @@ final class Templates implements Service {
 		 */
 		do_action( 'axle_page_template_usage_before_reassign', $post_type, $from, $value, $limit );
 
+		/**
+		 * Filters how many times the limit a move may look at posts before it stops and hands back a place to carry on from.
+		 *
+		 * Posts the person may not edit are looked at but not moved, so this keeps one request short.
+		 *
+		 * @param int    $factor    Default 5. Looks at up to this many times the limit.
+		 * @param string $post_type Post type.
+		 */
+		$factor    = max( 1, (int) apply_filters( 'axle_page_template_usage_reassign_scan_factor', 5, $post_type ) );
+		$scan_cap  = $limit ? $limit * $factor : 0;
+		$last      = $after;
+		$exhausted = false;
+
 		try {
 			do {
 				$size = $limit ? min( self::BATCH, $limit - $moved ) : self::BATCH;
-				// Moved posts no longer match, so every batch is the first page of what is left.
-				$ids = $this->matching_ids( $post_type, $from, $size, $skipped );
+				// Moved posts no longer match and skipped ones sit before the cursor, so every batch is the first page of what is left.
+				$ids = $this->matching_ids( $post_type, $from, $size, $last );
 
 				$done = array();
 				foreach ( $ids as $post_id ) {
+					$last = max( $last, $post_id );
 					if ( $check_user && ! current_user_can( 'edit_post', $post_id ) ) {
 						$skipped[] = $post_id;
 						continue;
@@ -563,8 +580,10 @@ final class Templates implements Service {
 					do_action( 'axle_page_template_usage_reassigned', $post_type, $from, $value, $done );
 				}
 
-				$count = count( $ids );
-			} while ( $count && ( ! $limit || $moved < $limit ) );
+				$count     = count( $ids );
+				$looked    = $moved + count( $skipped );
+				$exhausted = $count < $size;
+			} while ( $count && ( ! $limit || ( $moved < $limit && $looked < $scan_cap ) ) );
 		} finally {
 			if ( $this->history ) {
 				$this->history->leave( $previous );
@@ -578,6 +597,7 @@ final class Templates implements Service {
 			'skipped'   => count( $skipped ),
 			'remaining' => max( 0, $this->count_matching( $post_type, $from ) - count( $skipped ) ),
 			'batch'     => $moved ? $batch : '',
+			'next'      => $exhausted ? 0 : $last,
 		);
 	}
 
@@ -635,7 +655,7 @@ final class Templates implements Service {
 	 * @return int[]
 	 */
 	public function ids_on_template( string $post_type, string $template, int $limit ): array {
-		return $this->matching_ids( $post_type, $template, $limit, array() );
+		return $this->matching_ids( $post_type, $template, $limit, 0 );
 	}
 
 	/**
@@ -644,16 +664,26 @@ final class Templates implements Service {
 	 * @param string $post_type Post type.
 	 * @param string $template  Template slug, DEFAULT_TEMPLATE or MISSING.
 	 * @param int    $limit     Most IDs to return.
-	 * @param int[]  $exclude   IDs to leave out.
+	 * @param int    $after     Only IDs above this one.
 	 * @return int[]
 	 */
-	private function matching_ids( string $post_type, string $template, int $limit, array $exclude ): array {
+	private function matching_ids( string $post_type, string $template, int $limit, int $after ): array {
+		$where = null;
+		if ( $after > 0 ) {
+			// A cursor on the ID, which post__not_in cannot be on a big table.
+			$where = static function ( $clause, $q ) use ( $after ) {
+				global $wpdb;
+				return $q instanceof \WP_Query && $q->get( 'axle_after_id' ) ? $clause . $wpdb->prepare( " AND {$wpdb->posts}.ID > %d", $after ) : $clause;
+			};
+			add_filter( 'posts_where', $where, 10, 2 );
+		}
+
 		$query = new \WP_Query(
 			array(
 				'post_type'              => $post_type,
 				'post_status'            => 'any',
-				// Skipped posts are dropped below rather than with post__not_in, which is slow on big tables.
-				'posts_per_page'         => max( 1, $limit ) + count( $exclude ),
+				'posts_per_page'         => max( 1, $limit ),
+				'axle_after_id'          => $after,
 				'fields'                 => 'ids',
 				'no_found_rows'          => true,
 				'orderby'                => 'ID',
@@ -664,7 +694,11 @@ final class Templates implements Service {
 			)
 		);
 
-		return array_slice( array_values( array_diff( wp_parse_id_list( $query->posts ), $exclude ) ), 0, max( 1, $limit ) );
+		if ( null !== $where ) {
+			remove_filter( 'posts_where', $where, 10 );
+		}
+
+		return array_slice( wp_parse_id_list( $query->posts ), 0, max( 1, $limit ) );
 	}
 
 	/**
