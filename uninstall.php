@@ -17,6 +17,16 @@ function axle_page_template_usage_uninstall_site(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'axle_ptu_history' ) );
 
+	// The short-lived notices left by buttons, one per user. Without a persistent object cache they sit in the options table until read.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+			$wpdb->esc_like( '_transient_axle_ptu_' ) . '%',
+			$wpdb->esc_like( '_transient_timeout_axle_ptu_' ) . '%'
+		)
+	);
+
 	delete_option( 'axle_page_template_usage_db_version' );
 	delete_option( 'axle_page_template_usage_theme_maps' );
 	delete_option( 'axle_page_template_usage_switch_result' );
