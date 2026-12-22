@@ -26,7 +26,7 @@ final class History implements Service {
 	public const CRON       = 'axle_page_template_usage_purge';
 
 	// `ability` stays for changes recorded by versions that had an ability to move items.
-	public const SOURCES = array( 'editor', 'quick_edit', 'bulk_move', 'theme_switch', 'theme_update', 'cli', 'ability', 'preview', 'revision', 'undo', 'other' );
+	public const SOURCES = array( 'editor', 'quick_edit', 'bulk_move', 'theme_switch', 'theme_update', 'cli', 'ability', 'preview', 'revision', 'import', 'undo', 'other' );
 
 	private const DEFAULT_CAP       = 10000;
 	private const DEFAULT_RETENTION = 365;

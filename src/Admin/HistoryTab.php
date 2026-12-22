@@ -73,6 +73,7 @@ final class HistoryTab implements Service {
 			'ability'      => __( 'Ability', 'axle-page-template-usage' ),
 			'preview'      => __( 'Preview', 'axle-page-template-usage' ),
 			'revision'     => __( 'Revision restore', 'axle-page-template-usage' ),
+			'import'       => __( 'Import', 'axle-page-template-usage' ),
 			'undo'         => __( 'Undo', 'axle-page-template-usage' ),
 			'other'        => __( 'Other', 'axle-page-template-usage' ),
 		);
