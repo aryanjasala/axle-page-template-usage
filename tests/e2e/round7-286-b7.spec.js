@@ -2,7 +2,7 @@ const { test, expect, wp, wpEval } = require( './utils' );
 
 test.describe( 'Uninstall leaves no notice transients', () => {
 	test( 'uninstall.php removes the flash transients', () => {
-		wp( 'transient', 'set', 'axle_ptu_flash_99', '["success","Done"]', '600', '--format=json' );
+		wp( 'transient', 'set', 'axle_ptu_flash_99', 'x', '600' );
 		const rows = wpEval( `
 			define( 'WP_UNINSTALL_PLUGIN', 'axle-page-template-usage/axle-page-template-usage.php' );
 			global $wpdb;
