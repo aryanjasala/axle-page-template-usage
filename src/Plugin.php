@@ -96,6 +96,13 @@ final class Plugin {
 	private ImportCheck $import;
 
 	/**
+	 * Where a synced pattern is used.
+	 *
+	 * @var PatternUsage
+	 */
+	private PatternUsage $patterns;
+
+	/**
 	 * Services that hook into WordPress.
 	 *
 	 * @var Service[]
@@ -176,6 +183,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Where a synced pattern is used.
+	 *
+	 * @return PatternUsage
+	 */
+	public function pattern_usage(): PatternUsage {
+		return $this->patterns;
+	}
+
+	/**
 	 * Template part usage.
 	 *
 	 * @return TemplateParts
@@ -204,6 +220,7 @@ final class Plugin {
 		$this->delete    = new TemplateDelete( $this->templates, $this->history );
 		$this->import    = new ImportCheck( $this->templates, $this->history, $this->missing );
 		$import_card     = new ImportCard( $this->templates, $this->import );
+		$this->patterns  = new PatternUsage();
 		$this->services  = array(
 			$this->history,
 			$this->templates,
@@ -214,6 +231,7 @@ final class Plugin {
 			new Revisions( $this->templates ),
 			$this->delete,
 			$this->import,
+			$this->patterns,
 			new ListColumn( $this->templates ),
 			$this->missing,
 			$this->preview,
@@ -247,7 +265,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ), $this->delete, $this->import ) );
+			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ), $this->delete, $this->import, $this->patterns ) );
 		}
 	}
 }
