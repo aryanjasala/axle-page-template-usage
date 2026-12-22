@@ -72,7 +72,8 @@
 			.then( ( result ) => {
 				const total = moved + result.moved;
 				// A call can stop after looking at many items it may not edit, with none moved: carry on from where it stopped.
-				if ( result.remaining > 0 && ( result.moved > 0 || result.next > 0 ) ) {
+				// No place to carry on from means every item was looked at, and what is left is what the person may not edit.
+				if ( result.remaining > 0 && result.next > 0 ) {
 					move( slug, item, result.batch || batch, total, result.next );
 					return;
 				}
