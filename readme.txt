@@ -25,6 +25,8 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 
 **Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice on Appearance > Template Usage shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
 
+**Check an export file before you import it.** A file from another site names the template each page used there, and the importer stores it as it is. On the Check a theme tab, upload the file and see each template it expects with the number of items and whether this theme has it. For each one the theme lacks, choose a replacement and save the plan. The next import, in wp-admin or with `wp import`, stores your choice instead, as one batch in the history with an **Undo**. The file is read one item at a time and is not kept.
+
 **Check a theme update before it runs.** When the active theme or its parent has an update waiting, the Check a theme tab of Appearance > Template Usage asks **Which pages lose their template?**, and the theme's update notice on the Themes screen links to it. Click **Check the update** and the plugin downloads the update package to a temporary file. It reads template names from it without unpacking it: the comment header of PHP files, `theme.json` and the block template file names. Then it deletes the file. Nothing is installed, and no code from the theme runs. You see the pages that would lose their template, grouped by template with counts. Choose what each one uses instead, and the pages move right after the update is installed, as one batch with an **Undo**.
 
 **Catch templates that went missing.** A theme update or a deploy can drop a template that pages still use. WordPress keeps the old value and shows the default layout, with no warning. The plugin compares the theme's templates with your pages after a theme update, after a theme switch and once a day, so Git and SFTP deploys are caught too. It adds a notice on Appearance > Template Usage for people who can act, a Site Health test, and an optional email (off by default) with the template names and page counts. The **Missing** tab lists each missing template with its pages and the closest template the theme still has: the same file name in another folder, the same template name, or the default. Preview the move, then move the pages. The move goes through the history, so it has an Undo. Nothing is changed by itself.
@@ -55,6 +57,7 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 * `wp axle-page-template-usage reassign missing default` moves every page on a missing template to the default one.
 * `wp axle-page-template-usage missing` lists the templates pages use but the theme lacks, with a suggested replacement. It exits with code 1 when any is missing, so a deploy can fail on it. `missing-alert on|off` turns the email on or off.
 * `wp --user=<user> axle-page-template-usage preview-url <post_id> <template>` prints a preview link for that user.
+* `wp axle-page-template-usage import-check <file>` lists the templates an export file expects before it is imported, and exits with code 1 when one is missing and not planned. `--map`, `--to-default` and `--save` keep a plan for the next import, and `import-plan` shows or removes it.
 * `wp axle-page-template-usage check-theme <theme>` lists what would lose its template under an installed theme.
 * `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead. In a deploy, `wp theme activate <theme>` then `wp axle-page-template-usage apply-mapping`: the plan runs once, as one batch, on the first command after the switch, and `apply-mapping` reports it.
 * `wp axle-page-template-usage check-update` lists what the waiting update of the active theme would take away, and exits with code 1 when any page would lose its template. `plan-update <theme> <from> <to>` saves what to use instead, and `apply-update-plan` runs a plan whose update is installed.
@@ -98,6 +101,10 @@ No. It reports them and suggests a replacement. You preview the move and click M
 = Does a preview change my page? =
 
 No. The preview link works for you only, for one day. It shows the page with the other template for that one request and saves nothing. Use this template on the bar saves it, as a change in the history that you can undo.
+
+= Does checking an export file import anything? =
+
+No. The file is read from where PHP put the upload and is not copied or kept, and nothing is created. Saving a plan stores the template names and counts the file expects. The plan is used by the next import, and removed after it, after seven days, or when you remove it. Drafts, and post types this theme has no templates for, keep what the file says.
 
 = Does checking a theme change anything? =
 
