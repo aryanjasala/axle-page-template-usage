@@ -750,11 +750,20 @@ final class ReportPage implements Service {
 			$back = MissingTab::url();
 		}
 
-		$result = $this->templates->reassign( $post_type, $from, $to, self::move_limit( $post_type ), true, 'bulk_move' );
+		// One click looks at a limited number of items. Where it stopped is kept for a few minutes, so the next click carries on from there.
+		$cursor_key = 'axle_ptu_cursor_' . get_current_user_id() . '_' . md5( $post_type . '|' . $from );
+		$cursor     = (int) get_transient( $cursor_key );
+		$result     = $this->templates->reassign( $post_type, $from, $to, self::move_limit( $post_type ), true, 'bulk_move', '', 0, $cursor );
 
 		if ( is_wp_error( $result ) ) {
 			wp_safe_redirect( add_query_arg( 'aptu_error', 'unknown_template', $back ) );
 			exit;
+		}
+
+		if ( ! empty( $result['next'] ) ) {
+			set_transient( $cursor_key, (int) $result['next'], 10 * MINUTE_IN_SECONDS );
+		} else {
+			delete_transient( $cursor_key );
 		}
 
 		wp_safe_redirect(

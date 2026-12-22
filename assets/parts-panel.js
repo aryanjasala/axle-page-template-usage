@@ -47,6 +47,10 @@
 			children.push( el( 'p', { key: 'note', className: 'description' }, __( 'A change to this part shows on all of them.', 'axle-page-template-usage' ) ) );
 		} else {
 			children.push( el( 'p', { key: 'none' }, __( 'No page or post shows this part now.', 'axle-page-template-usage' ) ) );
+			if ( data.templates.length ) {
+				// Archives, search, the 404 page and the blog home are not pages or posts, so the templates still count.
+				children.push( el( 'p', { key: 'views', className: 'description' }, __( 'Archive, search and 404 views may still show it.', 'axle-page-template-usage' ) ) );
+			}
 		}
 
 		if ( data.templates.length ) {

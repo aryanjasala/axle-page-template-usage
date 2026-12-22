@@ -277,6 +277,10 @@ final class PartsCard implements Service {
 					echo wp_kses( implode( ', ', $links ), array( 'a' => array( 'href' => true ) ) );
 				} else {
 					echo '<span class="axle-muted">' . esc_html__( 'No page or post', 'axle-page-template-usage' ) . '</span>';
+					// Archives, search, the 404 page and the blog home are not pages or posts, so a part only they show still counts as in use.
+					if ( $names ) {
+						echo '<br><span class="description">' . esc_html__( 'Archive, search and 404 views may still show it.', 'axle-page-template-usage' ) . '</span>';
+					}
 				}
 				if ( ! $row['exists'] && $links ) {
 					echo '<br><span class="description">' . esc_html__( 'Nothing shows in its place.', 'axle-page-template-usage' ) . '</span>';
