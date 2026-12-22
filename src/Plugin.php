@@ -88,6 +88,13 @@ final class Plugin {
 	private TemplateDelete $delete;
 
 	/**
+	 * Check of an export file before it is imported.
+	 *
+	 * @var ImportCheck
+	 */
+	private ImportCheck $import;
+
+	/**
 	 * Services that hook into WordPress.
 	 *
 	 * @var Service[]
@@ -159,6 +166,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Check of an export file before it is imported.
+	 *
+	 * @return ImportCheck
+	 */
+	public function import_check(): ImportCheck {
+		return $this->import;
+	}
+
+	/**
 	 * Template part usage.
 	 *
 	 * @return TemplateParts
@@ -185,6 +201,7 @@ final class Plugin {
 		$this->parts     = new TemplateParts( $this->templates );
 		$parts_card      = new PartsCard( $this->parts );
 		$this->delete    = new TemplateDelete( $this->templates, $this->history );
+		$this->import    = new ImportCheck( $this->templates, $this->history, $this->missing );
 		$this->services  = array(
 			$this->history,
 			$this->templates,
@@ -194,6 +211,7 @@ final class Plugin {
 			new Privacy( $this->history ),
 			new Revisions( $this->templates ),
 			$this->delete,
+			$this->import,
 			new ListColumn( $this->templates ),
 			$this->missing,
 			$this->preview,
@@ -226,7 +244,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ), $this->delete ) );
+			\WP_CLI::add_command( 'axle-page-template-usage', new Command( $this->templates, $this->theme, $this->history, $this->missing, $this->preview, $this->updates, $this->parts, new UsageCheck( $this->templates, $this->theme ), $this->delete, $this->import ) );
 		}
 	}
 }
