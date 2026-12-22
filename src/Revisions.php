@@ -31,6 +31,13 @@ final class Revisions implements Service {
 	private Templates $templates;
 
 	/**
+	 * Whether the active theme offers templates, per post type, for this request.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $offers = array();
+
+	/**
 	 * Sets up the service.
 	 *
 	 * @param Templates $templates Shared template data.
@@ -49,6 +56,14 @@ final class Revisions implements Service {
 		add_action( '_wp_put_post_revision', array( $this, 'mark' ), 20, 2 );
 		add_action( 'wp_restore_post_revision', array( $this, 'before_restore' ), 5, 2 );
 		add_action( 'wp_restore_post_revision', array( $this, 'after_restore' ), 15, 2 );
+		add_action( 'switch_theme', array( $this, 'forget_offers' ) );
+	}
+
+	/**
+	 * Drops what was learned about the theme's templates, because the theme just changed.
+	 */
+	public function forget_offers(): void {
+		$this->offers = array();
 	}
 
 	/**
@@ -68,7 +83,23 @@ final class Revisions implements Service {
 		 * @param bool   $track     Default true for post types with revisions that offer templates in the active theme.
 		 * @param string $post_type Post type name.
 		 */
-		return (bool) apply_filters( 'axle_page_template_usage_revision_template', array() !== $this->templates->get_templates( $post_type ), $post_type );
+		return (bool) apply_filters( 'axle_page_template_usage_revision_template', $this->offers_templates( $post_type ), $post_type );
+	}
+
+	/**
+	 * Whether the active theme offers templates for a post type.
+	 *
+	 * A save asks this several times, and for a block theme each answer reads the Site Editor templates, so it is kept for the request.
+	 *
+	 * @param string $post_type Post type name.
+	 * @return bool
+	 */
+	private function offers_templates( string $post_type ): bool {
+		if ( ! isset( $this->offers[ $post_type ] ) ) {
+			$this->offers[ $post_type ] = array() !== $this->templates->get_templates( $post_type );
+		}
+
+		return $this->offers[ $post_type ];
 	}
 
 	/**
@@ -124,7 +155,10 @@ final class Revisions implements Service {
 		}
 
 		if ( '' === $value ) {
-			return '';
+			// Saved before tracking: the template is unknown, so show the page's own and the compare screen adds no false row.
+			$current = (string) get_post_meta( (int) $revision->post_parent, Templates::META_KEY, true );
+
+			return $this->templates->get_name( $type, $current ) ?? $current;
 		}
 
 		return $this->templates->get_name( $type, $value ) ?? $value;
