@@ -139,6 +139,7 @@ final class TemplatesTest extends TestCase {
 				'skipped'   => 0,
 				'remaining' => 0,
 				'batch'     => '',
+				'next'      => 0,
 			),
 			$this->templates->reassign( 'page', Templates::MISSING, 'page-wide' )
 		);
@@ -152,7 +153,7 @@ final class TemplatesTest extends TestCase {
 	}
 
 	public function test_reassign_stops_at_the_limit_and_skips_posts_the_user_cannot_edit(): void {
-		$this->queue( array( array( 1, 2, 3 ), array( 2, 4, 5 ) ), 4 );
+		$this->queue( array( array( 1, 2, 3 ), array( 4, 5 ) ), 4 );
 		Functions\when( 'current_user_can' )->alias(
 			static function ( $capability, $post_id ) {
 				return 2 !== $post_id;
@@ -165,7 +166,22 @@ final class TemplatesTest extends TestCase {
 		$this->assertSame( 4, $result['moved'] );
 		$this->assertSame( 1, $result['skipped'] );
 		$this->assertSame( 3, $result['remaining'], 'The count left leaves out the skipped post.' );
-		$this->assertSame( 3, \WP_Query::$made[1]['posts_per_page'], 'The next batch asks for one more, to make up for the skipped post.' );
+		$this->assertSame( 2, \WP_Query::$made[1]['posts_per_page'], 'The next batch asks for what is still missing.' );
+		$this->assertSame( 3, \WP_Query::$made[1]['axle_after_id'], 'The next batch starts after the last post looked at.' );
+		$this->assertSame( 5, $result['next'] );
+	}
+
+	public function test_reassign_stops_after_looking_at_five_times_the_limit(): void {
+		$this->queue( array( array( 1, 2 ), array( 3, 4 ), array( 5, 6 ), array( 7, 8 ), array( 9, 10 ) ), 10 );
+		Functions\when( 'current_user_can' )->justReturn( false );
+		Functions\expect( 'update_post_meta' )->never();
+
+		$result = $this->templates->reassign( 'page', Templates::MISSING, 'page-wide', 2, true );
+
+		$this->assertSame( 0, $result['moved'] );
+		$this->assertSame( 10, $result['skipped'] );
+		$this->assertSame( 10, $result['next'], 'The caller gets the place to carry on from.' );
+		$this->assertCount( 6, \WP_Query::$made, 'Five batches of lookups and the count.' );
 	}
 
 	public function test_column_is_added_right_after_the_title(): void {
