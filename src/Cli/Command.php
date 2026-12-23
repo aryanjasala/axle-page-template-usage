@@ -1009,18 +1009,25 @@ final class Command {
 			);
 		}
 
+		// Other formats are read by scripts, so nothing but the list goes to standard output.
+		$table = 'table' === ( $assoc_args['format'] ?? 'table' );
+
 		if ( ! empty( $assoc_args['save'] ) ) {
 			$this->import->store_check( $result );
 			$saved = $this->import->save_map( $choices );
 			if ( is_wp_error( $saved ) ) {
 				\WP_CLI::error( $saved->get_error_message() );
 			}
-			\WP_CLI::log( sprintf( 'Plan saved for %d template(s). It is used by the next import.', array_sum( array_map( 'count', $saved ) ) ) );
+			if ( $table ) {
+				\WP_CLI::log( sprintf( 'Plan saved for %d template(s). It is used by the next import.', array_sum( array_map( 'count', $saved ) ) ) );
+			}
 			$unplanned = 0;
 		}
 
 		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'post_type', 'template', 'count', 'exists', 'suggest', 'use' ) );
-		\WP_CLI::log( sprintf( '%d item(s) read, %d left alone (drafts, or a post type the theme has no templates for).', $result['items'], $result['ignored'] ) );
+		if ( $table ) {
+			\WP_CLI::log( sprintf( '%d item(s) read, %d left alone (drafts, or a post type the theme has no templates for).', $result['items'], $result['ignored'] ) );
+		}
 
 		if ( $unplanned ) {
 			\WP_CLI::halt( 1 );
