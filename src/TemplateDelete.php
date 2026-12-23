@@ -324,6 +324,10 @@ final class TemplateDelete implements Service {
 		}
 
 		$from = (string) $request->get_param( 'template' );
+		// The default template and "any missing template" are not a deleted template: moving them would reassign pages that nothing broke.
+		if ( $this->templates->is_default( $from ) || Templates::MISSING === $from ) {
+			return new \WP_Error( 'axle_page_template_usage_template_not_gone', __( 'That is not a template that was deleted, so nothing is moved.', 'axle-page-template-usage' ), array( 'status' => 400 ) );
+		}
 		if ( isset( $this->templates->get_templates( $type )[ $from ] ) ) {
 			return new \WP_Error( 'axle_page_template_usage_template_exists', __( 'The theme still has that template, so nothing is moved.', 'axle-page-template-usage' ), array( 'status' => 400 ) );
 		}
