@@ -48,6 +48,12 @@ wp axle-page-template-usage import-plan [--clear]
 `import-check` reads a WordPress export file and lists the templates it expects: post type, template, item count, whether the active theme has it (`exists`), the closest template it does have (`suggest`) and what the plan uses (`use`). It changes nothing unless `--save` is given, and exits with code 1 when a missing template has no replacement. `--map` takes `template=replacement` pairs, `--to-default` sends the rest to the default template, and `--save` keeps the plan for the next import. `import-plan` shows the plan, or removes it with `--clear`.
 
 ```sh
+wp axle-page-template-usage pattern-usage <pattern> [--fail-if-used] [--format=<format>]
+```
+
+Lists where a synced pattern (its ID or slug) is used: one row per post type with the count and the IDs, then the templates, template parts and other patterns that show it. Patterns inside patterns are followed. WP-CLI has no user, so every item counts. The files of the theme are not searched, only templates and parts saved in the Site Editor. `--fail-if-used` exits with code 1 when anything shows the pattern, so a deploy can stop before one goes away.
+
+```sh
 wp axle-page-template-usage set-mapping <theme> <from> <to> [--post_type=<type>]
 wp axle-page-template-usage apply-mapping
 ```
@@ -121,6 +127,7 @@ When a template is deleted in the Site Editor (`DELETE /wp/v2/templates/<theme>/
 
 - `GET /wp-json/axle-page-template-usage/v1/template-usage?template=<slug>` returns the same object.
 - `POST /wp-json/axle-page-template-usage/v1/template-move` with `template`, `post_type`, optional `to` (default `default`), `batch` and `after` moves up to 500 items per call off a template the theme no longer has (the default template, an empty value and `__missing` get a 400), skipping the ones the person cannot edit and returns `moved`, `skipped`, `remaining`, `batch` and `next`. A call stops after looking at five times the limit, so a person who can edit few of the items never holds up one request. Call it again with the batch and `after` set to `next` while `remaining` is above 0 and `next` is above 0 or items moved.
+- `GET /wp-json/axle-page-template-usage/v1/pattern-usage?id=<pattern ID>` answers the editor's **Where it shows** panel for a synced pattern: `id`, `title`, `total`, `items` (post type, count, text, list link), `templates`, `parts`, `patterns` (titles) and `truncated`. It needs the right to edit that pattern. Deleting a pattern with `DELETE /wp/v2/blocks/<id>` adds the same answer as `axle_page_template_usage_pattern` to the response, with `restore_url` when Axle Trash is active.
 - `POST /wp-json/axle-page-template-usage/v1/template-undo` with `batch` undoes a move, for the post types the person can edit.
 
 Revisions keep the template: it is added to core's revisioned meta keys (`wp_post_revision_meta_keys`) for post types with revisions that offer templates, without being registered for REST. Restoring a revision gives the page the template it had, as one history entry with the source `revision`. A revision saved before the plugin kept templates has none and leaves the page's template alone. A revision that was saved while the page used the default template carries the mark `_axle_page_template_usage_tracked`, which uninstalling removes. A template the theme no longer has is not restored.
@@ -202,6 +209,9 @@ Revisions keep the template: it is added to core's revisioned meta keys (`wp_pos
 | `axle_page_template_usage_template_restore_url` | filter | `( string $url )`. The link to where a deleted template can be restored. Axle Trash when it is active, else empty |
 | `axle_page_template_usage_template_move_limit` | filter | `( int $limit )`. Most items one move request from a deleted template changes. Default 500 |
 | `axle_page_template_usage_template_deleted` | action | `( string $slug, array $impact )`. Fires after a template is deleted that pages still use, which now show the default layout |
+| `axle_page_template_usage_pattern_usage` | filter | `( array $usage, int $pattern )`. Where a synced pattern is used, as the panel and REST show it |
+| `axle_page_template_usage_pattern_scan_limit` | filter | `( int $limit )`. Most rows one lookup of where a pattern is used reads. Default 2000, at least 50. The answer says when it was cut short |
+| `axle_page_template_usage_pattern_removed` | action | `( int $pattern, array $found )`. Fires after a synced pattern is trashed or deleted while places still show it |
 | `axle_page_template_usage_can_import_check` | filter | `( bool $allowed )`. Whether the current user may check an export file and keep a plan for its import. Default: the `import` capability and the plugin one |
 | `axle_page_template_usage_import_statuses` | filter | `( string[] $statuses )`. The item statuses an import check looks at and the plan changes. Default publish, future, private, pending |
 | `axle_page_template_usage_import_plan_days` | filter | `( int $days )`. How many days a checked file waits for its import. Default 7 |
