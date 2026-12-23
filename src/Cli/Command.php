@@ -8,6 +8,7 @@
 namespace AryanX\Axle\PageTemplateUsage\Cli;
 
 use AryanX\Axle\PageTemplateUsage\History;
+use AryanX\Axle\PageTemplateUsage\ImportCheck;
 use AryanX\Axle\PageTemplateUsage\Missing;
 use AryanX\Axle\PageTemplateUsage\Preview;
 use AryanX\Axle\PageTemplateUsage\TemplateParts;
@@ -88,6 +89,13 @@ final class Command {
 	private TemplateDelete $delete;
 
 	/**
+	 * Check of an export file before it is imported.
+	 *
+	 * @var ImportCheck
+	 */
+	private ImportCheck $import;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Templates           $templates   Template data.
@@ -99,8 +107,9 @@ final class Command {
 	 * @param TemplateParts|null  $parts       Template part usage.
 	 * @param UsageCheck|null     $usage       Check of theme folders against the templates pages use.
 	 * @param TemplateDelete|null $delete      What deleting a template breaks.
+	 * @param ImportCheck|null    $import      Check of an export file before it is imported.
 	 */
-	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null ) {
+	public function __construct( Templates $templates, ThemeCheck $theme_check, History $history, ?Missing $missing = null, ?Preview $preview = null, ?UpdateCheck $updates = null, ?TemplateParts $parts = null, ?UsageCheck $usage = null, ?TemplateDelete $delete = null, ?ImportCheck $import = null ) {
 		$this->templates   = $templates;
 		$this->theme_check = $theme_check;
 		$this->history     = $history;
@@ -110,6 +119,7 @@ final class Command {
 		$this->parts       = $parts ?? new TemplateParts( $templates );
 		$this->usage       = $usage ?? new UsageCheck( $templates, $theme_check );
 		$this->delete      = $delete ?? new TemplateDelete( $templates, $history );
+		$this->import      = $import ?? new ImportCheck( $templates, $history, $this->missing );
 	}
 
 	/**
@@ -905,5 +915,150 @@ final class Command {
 		}
 
 		\WP_CLI::success( sprintf( 'Undone %d change(s), skipped %d.', $result['undone'], $result['skipped'] ) );
+	}
+
+	/**
+	 * Lists the templates an export file expects, before it is imported.
+	 *
+	 * Reads the file one item at a time, so a big export needs little memory,
+	 * and changes nothing. Shows each template with the number of items, whether
+	 * the active theme has it and the closest template it does have. Exits with
+	 * code 1 when the file names a template the theme lacks and no plan covers
+	 * it. With --save the plan is kept, and the next `wp import` (or the importer
+	 * in wp-admin) uses it: the chosen template is stored instead of the one in
+	 * the file, as one history batch with the source "Import". Drafts and post
+	 * types the theme does not template are left alone.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <file>
+	 * : Path of the export (.xml) file.
+	 *
+	 * [--map=<map>]
+	 * : Comma separated pairs of template=replacement, such as `templates/old.php=page-wide,templates/x.php=default`. Applies to every post type that has the template.
+	 *
+	 * [--to-default]
+	 * : Send every missing template that has no pair in --map to the default template.
+	 *
+	 * [--save]
+	 * : Keep the plan for the import. Without it nothing is stored.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage import-check export.xml
+	 *     wp axle-page-template-usage import-check export.xml --map=templates/old.php=page-wide --to-default --save
+	 *     wp import export.xml --authors=create
+	 *
+	 * @subcommand import-check
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function import_check( array $args, array $assoc_args ): void {
+		$result = $this->import->scan( (string) $args[0] );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+		}
+
+		$pairs = array();
+		foreach ( array_filter( array_map( 'trim', explode( ',', (string) ( $assoc_args['map'] ?? '' ) ) ) ) as $pair ) {
+			$parts = explode( '=', $pair, 2 );
+			if ( 2 === count( $parts ) ) {
+				$pairs[ trim( $parts[0] ) ] = trim( $parts[1] );
+			}
+		}
+
+		$to_default = ! empty( $assoc_args['to-default'] );
+		$choices    = array();
+		$rows       = array();
+		$unplanned  = 0;
+		foreach ( $result['rows'] as $row ) {
+			$use = '';
+			if ( empty( $row['exists'] ) ) {
+				$use = $pairs[ $row['template'] ] ?? ( $to_default ? Templates::DEFAULT_TEMPLATE : '' );
+				if ( '' !== $use ) {
+					$choices[ $row['post_type'] ][ $row['template'] ] = $use;
+				} else {
+					++$unplanned;
+				}
+			}
+
+			$rows[] = array(
+				'post_type' => $row['post_type'],
+				'template'  => $row['template'],
+				'count'     => $row['count'],
+				'exists'    => $row['exists'] ? 'yes' : 'no',
+				'suggest'   => $row['suggest'],
+				'use'       => $use,
+			);
+		}
+
+		if ( ! empty( $assoc_args['save'] ) ) {
+			$this->import->store_check( $result );
+			$saved = $this->import->save_map( $choices );
+			if ( is_wp_error( $saved ) ) {
+				\WP_CLI::error( $saved->get_error_message() );
+			}
+			\WP_CLI::log( sprintf( 'Plan saved for %d template(s). It is used by the next import.', array_sum( array_map( 'count', $saved ) ) ) );
+			$unplanned = 0;
+		}
+
+		\WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'post_type', 'template', 'count', 'exists', 'suggest', 'use' ) );
+		\WP_CLI::log( sprintf( '%d item(s) read, %d left alone (drafts, or a post type the theme has no templates for).', $result['items'], $result['ignored'] ) );
+
+		if ( $unplanned ) {
+			\WP_CLI::halt( 1 );
+		}
+	}
+
+	/**
+	 * Shows or removes the plan kept for the next import.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--clear]
+	 * : Remove the plan.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-page-template-usage import-plan
+	 *     wp axle-page-template-usage import-plan --clear
+	 *
+	 * @subcommand import-plan
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function import_plan( array $args, array $assoc_args ): void {
+		if ( ! empty( $assoc_args['clear'] ) ) {
+			$this->import->clear_plan();
+			\WP_CLI::success( 'The plan was removed.' );
+			return;
+		}
+
+		$plan = $this->import->get_plan();
+		if ( ! $plan || ! $plan['map'] ) {
+			\WP_CLI::log( 'No plan is kept for an import.' );
+			return;
+		}
+
+		$rows = array();
+		foreach ( $plan['map'] as $type => $pairs ) {
+			foreach ( $pairs as $from => $to ) {
+				$rows[] = array(
+					'post_type' => $type,
+					'template'  => $from,
+					'use'       => $to,
+				);
+			}
+		}
+
+		\WP_CLI\Utils\format_items( 'table', $rows, array( 'post_type', 'template', 'use' ) );
 	}
 }

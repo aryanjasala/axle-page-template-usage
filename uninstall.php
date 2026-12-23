@@ -34,6 +34,7 @@ function axle_page_template_usage_uninstall_site(): void {
 	delete_option( 'axle_page_template_usage_missing_alert' );
 	delete_option( 'axle_page_template_usage_update_checks' );
 	delete_option( 'axle_page_template_usage_update_plans' );
+	delete_option( 'axle_page_template_usage_import_plan' );
 	// The mark on revisions that kept their template. The templates they hold are core's own meta and stay with the revisions.
 	delete_post_meta_by_key( '_axle_page_template_usage_tracked' );
 	wp_clear_scheduled_hook( 'axle_page_template_usage_purge' );
