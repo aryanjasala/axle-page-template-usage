@@ -24,14 +24,29 @@
 	function lines( data ) {
 		const out = [];
 		( data.items || [] ).forEach( ( item ) => out.push( { key: 'item-' + item.post_type, text: item.text, url: item.url } ) );
-		const named = ( key, list, one, many ) => {
+		const named = ( key, list, label ) => {
 			if ( list && list.length ) {
-				out.push( { key, text: sprintf( _n( one, many, list.length, 'axle-page-template-usage' ), list.length.toLocaleString() ) + ': ' + list.map( ( entry ) => entry.title ).join( ', ' ) } );
+				out.push( { key, text: sprintf( label( list.length ), list.length.toLocaleString() ) + ': ' + list.map( ( entry ) => entry.title ).join( ', ' ) } );
 			}
 		};
-		named( 'templates', data.templates, '%s template', '%s templates' );
-		named( 'parts', data.parts, '%s template part', '%s template parts' );
-		named( 'patterns', data.patterns, '%s other pattern', '%s other patterns' );
+		named(
+			'templates',
+			data.templates,
+			/* translators: %s: number of templates. */
+			( count ) => _n( '%s template', '%s templates', count, 'axle-page-template-usage' )
+		);
+		named(
+			'parts',
+			data.parts,
+			/* translators: %s: number of template parts. */
+			( count ) => _n( '%s template part', '%s template parts', count, 'axle-page-template-usage' )
+		);
+		named(
+			'patterns',
+			data.patterns,
+			/* translators: %s: number of other patterns. */
+			( count ) => _n( '%s other pattern', '%s other patterns', count, 'axle-page-template-usage' )
+		);
 		return out;
 	}
 
