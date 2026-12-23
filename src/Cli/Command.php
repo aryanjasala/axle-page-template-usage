@@ -712,8 +712,17 @@ final class Command {
 			return;
 		}
 
+		$failed = array();
 		foreach ( $ran as $stylesheet => $state ) {
+			if ( ! empty( $state['errors'] ) ) {
+				$failed[] = sprintf( '%s: %d move(s) failed, because the theme does not have the template that was chosen. Moved %d, batch %s.', $stylesheet, $state['errors'], $state['moved'], $state['moved'] ? $state['batch'] : '-' );
+				continue;
+			}
 			\WP_CLI::success( sprintf( '%s: moved %d, batch %s.', $stylesheet, $state['moved'], $state['batch'] ) );
+		}
+
+		if ( $failed ) {
+			\WP_CLI::error( implode( ' ', $failed ) );
 		}
 	}
 
@@ -792,7 +801,10 @@ final class Command {
 		} else {
 			$state = $this->theme_check->start( 0 );
 			// Nothing left to move: say what the run on the switch did.
-			if ( $last && ( null === $state || ! $state['moved'] ) ) {
+			if ( $last && ( null === $state || ( ! $state['moved'] && empty( $state['errors'] ) ) ) ) {
+				if ( ! empty( $last['errors'] ) ) {
+					\WP_CLI::error( sprintf( 'The plan ran when the theme was activated, but %d move(s) failed, because the theme does not have the template that was chosen. Moved %d item(s).', $last['errors'], $last['moved'] ) );
+				}
 				\WP_CLI::success( sprintf( 'The plan already ran when %s was activated: moved %d item(s). Batch: %s', $last['theme'] ?? get_stylesheet(), (int) $last['moved'], $last['moved'] ? $last['batch'] : '-' ) );
 				return;
 			}
@@ -800,6 +812,10 @@ final class Command {
 
 		if ( null === $state ) {
 			\WP_CLI::error( 'No plan is saved for the active theme.' );
+		}
+
+		if ( ! empty( $state['errors'] ) ) {
+			\WP_CLI::error( sprintf( '%d move(s) failed, because the theme does not have the template that was chosen. Moved %d item(s). Batch: %s', $state['errors'], $state['moved'], $state['moved'] ? $state['batch'] : '-' ) );
 		}
 
 		\WP_CLI::success( sprintf( 'Moved %d item(s). Batch: %s', $state['moved'], $state['moved'] ? $state['batch'] : '-' ) );
