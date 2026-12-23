@@ -1,7 +1,7 @@
 <?php
 /**
  * Stand-ins for WP-CLI. Like the real one, log, line, success and the list go to
- * standard output, warnings and errors do not, and error() stops the command.
+ * standard output, warnings do not, and error() stops the command.
  *
  * @package AryanX\Axle\PageTemplateUsage
  */
