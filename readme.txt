@@ -1,6 +1,6 @@
 === Axle Page Template Usage ===
 Contributors: aryanjasala
-Tags: page template, admin column, filter, block theme, templates
+Tags: page template, templates, admin columns, block theme, theme switch
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,7 +8,7 @@ Stable tag: 3.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-See which template every page uses, filter pages by template, and find pages whose template no longer exists.
+Before you switch or update a theme, see which pages use each template and which would lose theirs.
 
 == Description ==
 
@@ -21,7 +21,7 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 * Click the column heading to sort pages by template.
 * **Missing templates** are shown in red, and a **Missing template (N)** view next to All and Published lists those pages. If you switch themes or delete a template file, pages that used it fall back to the default template without any warning. This plugin lists them so you can fix them.
 
-**Appearance > Template Usage** shows every template on one screen: how many pages use it, which templates are unused, and which pages point at templates that no longer exist. Move every page off a template in one click, for example from a missing template to the default one, or from an old template you want to delete.
+**Appearance > Template Usage** shows every template on one screen: how many pages use it, which templates are unused, and which pages point at templates that no longer exist. Move pages off a template with one click, up to 500 at a time by default, for example from a missing template to the default one, or from an old template you want to delete.
 
 **Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice on Appearance > Template Usage shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
 
@@ -85,9 +85,25 @@ Part of [Axle](https://axlewp.com/) by AryanX, a family of free plugins for runn
 
 == Frequently Asked Questions ==
 
-= Why does a page show "Missing template"? =
+= How do I list the pages that use a specific template? =
 
-The page was saved with a template that the active theme does not provide any more. This usually happens after a theme switch, or after a template file is renamed or deleted. WordPress shows the default template for that page. Pick a new template in the editor, or in Quick Edit, to clear it.
+Use the Template filter above the Pages list, or click a template name in the Template column. Appearance > Template Usage shows every template with its page count. `wp axle-page-template-usage template-usage <template>` does it from the command line.
+
+= Can I change the page template for many pages at once? =
+
+Yes. On Appearance > Template Usage, move pages off one template to another, up to 500 per click by default. You can undo each batch from the History tab, for pages whose template has not been changed again since.
+
+= Why did my pages lose their template after I changed theme? =
+
+The page keeps the old template name, the new theme does not have it, and WordPress shows the default layout without a warning. The plugin marks those pages in red, and its Missing tab suggests a replacement. Before you switch, "Check a theme" lists what would be lost and lets you choose replacements. The same happens when a template file is renamed or deleted. You can also pick a new template for one page in the editor or in Quick Edit.
+
+= The template option disappeared after a WordPress update. Will this help? =
+
+It shows which template each page is saved with and whether the active theme offers it, so you can tell a missing template from a hidden dropdown. It does not add templates to a theme.
+
+= Can a theme switch keep each page's template? =
+
+Only for templates the new theme also has. For the others, save a plan before you switch: the pages move to the templates you chose when the theme is activated, with an Undo.
 
 = Who can use it? =
 
