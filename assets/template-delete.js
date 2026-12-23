@@ -57,11 +57,11 @@
 	/**
 	 * Moves every item of one post type off the deleted template, asking again while some are left.
 	 *
-	 * @param {string} slug  Template that was deleted.
-	 * @param {Object} item  Impact item: post_type, label, count.
-	 * @param {string} batch Batch of an earlier call.
-	 * @param {number} moved Items moved so far.
-	 * @param {number} after Where the last call stopped looking, 0 for the start.
+	 * @param {string} slug    Template that was deleted.
+	 * @param {Object} item    Impact item: post_type, label, count.
+	 * @param {string} batch   Batch of an earlier call.
+	 * @param {number} moved   Items moved so far.
+	 * @param {number} after   Where the last call stopped looking, 0 for the start.
 	 * @param {number} skipped Items left alone so far because the person cannot edit them.
 	 */
 	function move( slug, item, batch, moved, after, skipped ) {
