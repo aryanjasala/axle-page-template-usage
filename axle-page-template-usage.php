@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Axle Page Template Usage
  * Plugin URI:        https://wordpress.org/plugins/axle-page-template-usage/
- * Description:       Shows which template each page uses, lets you filter and sort by template, and finds pages whose template no longer exists. Works with classic and block themes.
+ * Description:       Before you switch or update a theme, see which pages use each template and which would lose theirs.
  * Version:           3.6.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
