@@ -4,7 +4,7 @@ Tags: page template, admin column, filter, block theme, templates
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.6.0
+Stable tag: 3.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,10 @@ Yes, if your theme offers templates for posts. The column only appears on post t
 9. The "Where it shows" panel next to a template part in the Site Editor.
 
 == Changelog ==
+
+= 3.6.1 =
+* Fix: fail the WP-CLI plan commands when pages could not be moved
+* Fix: keep import-check JSON, CSV and YAML output to the list
 
 = 3.6.0 =
 * New: see where a synced pattern is used before you change it
