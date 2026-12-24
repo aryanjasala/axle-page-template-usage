@@ -3,7 +3,7 @@
  * Plugin Name:       Axle Page Template Usage
  * Plugin URI:        https://wordpress.org/plugins/axle-page-template-usage/
  * Description:       Before you switch or update a theme, see which pages use each template and which would lose theirs.
- * Version:           3.6.2
+ * Version:           3.7.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\PageTemplateUsage;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '3.6.2';
+const VERSION     = '3.7.0';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\PageTemplateUsage\Foo\Bar lives in src/Foo/Bar.php.
