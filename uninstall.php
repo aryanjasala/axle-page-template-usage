@@ -61,3 +61,9 @@ if ( is_multisite() ) {
 } else {
 	axle_page_template_usage_uninstall_site();
 }
+
+// Tables of sites deleted while the plugin was not loaded.
+if ( is_multisite() ) {
+	require_once __DIR__ . '/src/SiteTables.php';
+	\AryanX\Axle\PageTemplateUsage\SiteTables::drop_orphaned();
+}

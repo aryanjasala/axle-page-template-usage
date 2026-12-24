@@ -260,6 +260,8 @@ final class Plugin {
 	 * Registers every service, and the WP-CLI command when running in WP-CLI.
 	 */
 	private function register(): void {
+		SiteTables::register();
+
 		foreach ( $this->services as $service ) {
 			$service->register();
 		}
