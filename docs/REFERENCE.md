@@ -221,6 +221,8 @@ Revisions keep the template: it is added to core's revisioned meta keys (`wp_pos
 | `axle_page_template_usage_import_plan_cleared` | action | `()`. Fires after the plan for an import was removed |
 | `axle_page_template_usage_import_mapped` | action | `( int $post_id, string $from, string $to, string $post_type )`. Fires when an imported item got another template than the file named |
 | `axle_page_template_usage_import_applied` | action | `( int $applied, string $batch )`. Fires when an import that had a plan is over, with the History batch to undo |
+| `axle_page_template_usage_works_with` | filter | `( array $pair )`. The "Works well with Axle Trash" line above the footer: `name`, `url` and `text`, where `%s` becomes the linked name. It is hidden once that plugin is active. Return an empty array to hide it always |
+| `axle_page_template_usage_before_footer` | action | Fires above the footer of the plugin's own screens |
 
 The templates themselves come from core, so the core `theme_{$post_type}_templates` filter adds or removes them everywhere, including in this plugin.
 
