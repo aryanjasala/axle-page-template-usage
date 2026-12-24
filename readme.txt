@@ -4,7 +4,7 @@ Tags: page template, templates, admin columns, block theme, theme switch
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.6.1
+Stable tag: 3.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,10 @@ Yes, if your theme offers templates for posts. The column only appears on post t
 9. The "Where it shows" panel next to a template part in the Site Editor.
 
 == Changelog ==
+
+= 3.6.2 =
+* Fix: undo a batch on databases that require full grouping
+* Fix: drop a deleted site's tables on multisite
 
 = 3.6.1 =
 * Fix: fail the WP-CLI plan commands when pages could not be moved
