@@ -472,4 +472,12 @@ final class HistoryTest extends TestCase {
 
 		$this->assertStringContainsString( "WHERE user_id > 0 AND ( 0 = 1 OR post_type IN ( 'page' ) ) ORDER BY user_id LIMIT 50", $this->db->queries[0] );
 	}
+
+	public function test_the_batch_summary_is_valid_when_the_database_requires_full_grouping(): void {
+		$this->db->row = (object) array( 'total' => 0 );
+
+		$this->history->get_batch( 'abc' );
+
+		$this->assertStringStartsWith( 'SELECT MIN(source) AS source, MIN(user_id) AS user_id, MIN(created) AS created', $this->db->queries[0], 'No column outside an aggregate, as there is no GROUP BY.' );
+	}
 }

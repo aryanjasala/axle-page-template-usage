@@ -669,7 +669,7 @@ final class History implements Service {
 		list( $skip_types, $types ) = self::post_type_filter( $post_types );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT source, user_id, MIN(created) AS created, COUNT(*) AS total, SUM(undone = 0) AS open FROM %i WHERE batch = %s AND ( %d = 1 OR post_type IN ( ' . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' ) )', array_merge( array( $table, $batch, $skip_types ), $types ) ) );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT MIN(source) AS source, MIN(user_id) AS user_id, MIN(created) AS created, COUNT(*) AS total, SUM(undone = 0) AS open FROM %i WHERE batch = %s AND ( %d = 1 OR post_type IN ( ' . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' ) )', array_merge( array( $table, $batch, $skip_types ), $types ) ) );
 		if ( ! $row || ! (int) $row->total ) {
 			return null;
 		}
