@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\PageTemplateUsage;
 
+use AryanX\Axle\PageTemplateUsage\Admin\FamilyLine;
 use AryanX\Axle\PageTemplateUsage\Admin\HistoryTab;
 use AryanX\Axle\PageTemplateUsage\Admin\ImportCard;
 use AryanX\Axle\PageTemplateUsage\Admin\ListColumn;
@@ -244,6 +245,7 @@ final class Plugin {
 			$this->parts,
 			$parts_card,
 			new Abilities( $this->templates, $this->theme, $this->missing, $this->preview ),
+			new FamilyLine(),
 		);
 	}
 
